@@ -20,13 +20,16 @@ BOARD_SUPER_PARTITION_SIZE := 0
 $(call inherit-product, $(SRC_TARGET_DIR)/product/core_64_bit_only.mk)
 
 ifeq (droidless_x86_64,$(TARGET_PRODUCT))
-PRODUCT_ENFORCE_ARTIFACT_PATH_REQUIREMENTS := relaxed
+PRODUCT_ENFORCE_ARTIFACT_PATH_REQUIREMENTS := false
 endif
 
-# goldfish slim vendor config first (overwrites handheld_core_hardware.xml)
-$(call inherit-product, device/generic/goldfish/slim/vendor.mk)
+# Full handheld base (SystemUI, Settings, Launcher3, wallpaper service).
+$(call inherit-product, device/generic/goldfish/product/base_handheld.mk)
+$(call inherit-product, $(SRC_TARGET_DIR)/product/handheld_system_ext.mk)
+$(call inherit-product, $(SRC_TARGET_DIR)/product/aosp_product.mk)
+# Keep goldfish emulator board details.
 $(call inherit-product, device/generic/goldfish/board/emu64x/details.mk)
-$(call inherit-product, device/generic/goldfish/product/slim_handheld.mk)
+$(call inherit-product, device/generic/goldfish/product/generic.mk)
 $(call inherit-product, device/droidless/droidless_base.mk)
 
 # Force static (non-dynamic) partitions so the emulator's -system/-vendor/-product
