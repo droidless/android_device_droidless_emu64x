@@ -167,3 +167,7 @@ NoCutoutOverlay
 NotesRoleEnabledOverlay
 TransparentNavigationBarOverlay
 
+
+# --- round 2: safe removals ---
+# (no telephony/provider removals: Phone/TelephonyProvider are required for
+#  boot and system_server startup; blockednumber is a provider dep chain.)
