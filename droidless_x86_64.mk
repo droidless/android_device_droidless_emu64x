@@ -31,6 +31,7 @@ $(call inherit-product, $(SRC_TARGET_DIR)/product/aosp_product.mk)
 $(call inherit-product, device/generic/goldfish/board/emu64x/details.mk)
 $(call inherit-product, device/generic/goldfish/product/generic.mk)
 $(call inherit-product, device/droidless/droidless_base.mk)
+$(call inherit-product, vendor/droidless/config/common.mk)
 
 # Force static (non-dynamic) partitions so the emulator's -system/-vendor/-product
 # flags mount the images directly instead of looking for /dev/block/by-name/super.

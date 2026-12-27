@@ -9,7 +9,7 @@
 
 # Identity (unique keys -- never set by the base product)
 PRODUCT_SYSTEM_PROPERTIES += \
-    ro.droidless.version=15 \
+    ro.droidless.android_version=15 \
     ro.droidless.build=release \
     ro.droidless.stripped=1 \
     ro.droidless.telemetry=0 \
@@ -39,7 +39,23 @@ PRODUCT_PROPERTY_OVERRIDES += \
     pm.dexopt.downgrade_after_inactive_days=1 \
     debug.atrace.tags.enableflags=0 \
     persist.traced.enable=0 \
-    ro.statsd.enable=false
+    ro.statsd.enable=false \
+    persist.traced_perf.enable=0 \
+    ro.kernel.android.tracing=0 \
+    persist.debug.dalvik.vm.jdwp.enabled=0 \
+    debug.egl.trace=0 \
+    debug.hwui.profile=false \
+    debug.hwui.overdraw=false \
+    debug.hwui.layout_measure=false \
+    debug.layout=false \
+    persist.debug.wfd.enable=0 \
+    ro.telephony.default_cdma_sub=0 \
+    persist.radio.multisim.config=none \
+    dalvik.vm.dex2oat-filter=quicken \
+    dalvik.vm.image-dex2oat-filter=quicken \
+    persist.bluetooth.btsnooplogmode=disabled \
+    ro.bluetooth.a2dp_offload.supported=false \
+    ro.fastbootd.enable=false
 
 # Minimal system packages only (adbd/init/linker64 come from the base product)
 PRODUCT_PACKAGES += \
