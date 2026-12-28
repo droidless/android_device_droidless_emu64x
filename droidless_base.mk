@@ -23,7 +23,6 @@ PRODUCT_PROPERTY_OVERRIDES += \
     ro.product.device=droidless \
     ro.product.model=droidless \
     ro.product.manufacturer=droidless \
-    ro.telephony.default_network=0 \
     telephony.lteOnCdmaDevice=0 \
     ro.carrier=unknown \
     ro.setupwizard.mode=DISABLED \
