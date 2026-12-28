@@ -253,3 +253,19 @@ product, system_ext, vendor, and dlkm.
   the framework reached `sys.boot_completed=1`, SystemUI, Launcher3 and
   `sys.user.0.ce_available=true`)
 - `logs/kernel.log`, `logs/logcat`, `logs/launcher.log` — boot-chain evidence
+
+## Status
+
+- Verified live through `sys.boot_completed=1` and `sys.user.0.ce_available=true`.
+- U-Boot -> AVB -> slot `_a` -> GPT/super -> Linux GKI 6.6 -> init -> dynamic
+  dm-* mounts are confirmed from captured `kernel.log` excerpts.
+- The live guest currently keeps restarting `com.android.bluetooth` and the
+  launcher/home UI remains on the Android splash; this is a known provider
+  dependency issue after the Droidless `Contacts` / `ContactsProvider`
+  denylist removal. `BlockedNumberProvider` is still installed and
+  `TelecomService` still expects `com.android.contacts`, causing repeated
+  `SecurityException: Failed to find provider com.android.contacts`.
+- The boot chain and OS image are working; the launcher screenshot currently
+  reflects the Android splash, not the desktop icons, because the UI stack
+  has not settled to a resumed HOME activity.
+- VM remains running (`droidless-cvd` unit active, `crosvm` under KVM).
