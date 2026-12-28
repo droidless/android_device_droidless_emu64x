@@ -112,7 +112,7 @@ Then (systemd-run, because the host cgroup limit kills long builds):
 
 ```
 sudo -n systemd-run --unit=droidless-cvd --collect \
-  --property=MemoryMax=infinity --property=SupplementaryGroups=kvm,cv dnetwork \
+  --property=MemoryMax=infinity --property=SupplementaryGroups=kvm,cvdnetwork \
   --property=AmbientCapabilities=CAP_NET_ADMIN \
   --uid=system --gid=system \
   -E HOME=/var/lib/vz/droidless/cf-host \
@@ -189,21 +189,32 @@ Screenshot:
 
 ## fastboot / recovery / flashing
 
-The `bootloader` file is a U-Boot 2024.01 ROM, not a `fastboot`-style
-`bootloader` target (that's an emulator-only artifact). On Cuttlefish the
-"recovery" flow is:
+Cuttlefish's host package exposes the bootloader/fastboot controls through
+`cvd`/`adb` and the guest's `fastbootd`; the build's
+`device/google/cuttlefish/shared/fastboot-info.txt` is the source of truth for
+image-to-partition mapping. The booted guest verified `ro.boot.flash.locked=0`
+and the by-name boot, slot, `super`, `metadata`, `misc`, `userdata` nodes.
 
-1. `adb -s 0.0.0.0:6520 reboot recovery` → U-Boot re-enters the
-   `misc`/`fastbootd`-style menu via `pstore` + `oemlock_secure`.
-2. `adb -s 0.0.0.0:6520 reboot fastboot` → `fastbootd` (in-device) with
-   `ro.fastbootd.enable` not overridden; flash individual partitions with
-   `fastboot flash <part> <image>` (e.g. `fastboot flash boot_a boot.img`).
-3. For A/B OTA, `fastboot flash super super.img` plus `update` of
-   `vbmeta*` is the same flow as a real device.
+The recovery and fastboot transitions are wired into the standard Cuttlefish
+boot flow but were **not exercised during this run**. To test them on the live
+instance, first save state and use the bundled host `fastboot`/`adb` tools:
 
-The `fastboot-info.txt` shipped in
-`device/google/cuttlefish/shared/fastboot-info.txt` lists the exact
-partition → image map for flashing (same names as `/dev/block/by-name`).
+1. `adb -s 0.0.0.0:6520 reboot recovery`, then confirm the recovery UI/ADB
+   endpoint before flashing.
+2. `adb -s 0.0.0.0:6520 reboot fastboot` enters Android fastbootd. `fastboot
+   devices` should list the device; use `fastboot flash <partition> <image>`
+   for the partition and image pair specified by `fastboot-info.txt`.
+3. For a full update, follow `fastboot-info.txt` in order: flash boot,
+   init_boot, vendor_boot; apply vbmeta chain; `update-super`; flash super.
+   Do not flash arbitrary images or skip AVB dependencies.
+
+The on-disk Cuttlefish composite disk is represented by a small descriptor
+plus `os_composite_gpt_header.img` / `os_composite_gpt_footer.img`; these are
+assembled at launch, not a standalone raw image for `sgdisk`. The guest sees
+GPT-derived `/dev/block/vda1`…`vda18` and `/dev/block/by-name/*`. Dynamic
+partition verification is stronger on the live guest: `ro.boot.dynamic_partitions=true`,
+`/dev/block/by-name/super -> /dev/block/vda16`, and mounted `dm-*` devices for
+product, system_ext, vendor, and dlkm.
 
 ## Files
 
