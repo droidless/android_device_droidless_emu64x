@@ -10,11 +10,17 @@ firmware-style preloader (pflash), U-Boot 2024.01 bootloader, AVB 2.0 signed
 
 ## Boot chain (verified live, 2026-12-28)
 
+The x86_64 Cuttlefish target is a real-device-style virtual platform, not a
+physical phone SoC model: it has no vendor-specific silicon preloader. Its
+firmware handoff is the Cuttlefish pflash/virtual-device setup into the U-Boot
+ROM, then U-Boot's AVB/A/B/GPT path. The x86 firmware and U-Boot stages are
+separate from Android's older MediaTek-style preloader terminology.
+
 ```
 host launch_cvd (qemu_cli | crosvm vm_manager)
-  └─ preloader/firmware stage
-       ├─ pflash (3.1 MB) — oemlock / gatekeeper / keymint TA (software)
-       ├─ uboot_env.img    — U-Boot env, AVB 2.0 "Android Verified Boot" banner
+  └─ Cuttlefish firmware / pflash stage
+       ├─ pflash.img — virtual firmware state; oemlock / gatekeeper / keymint
+       ├─ uboot_env.img — U-Boot environment
        └─ persistent_vbmeta.img + factory_reset_protected.img
   └─ U-Boot 2024.01 (bootloader = prebuilt u-boot.rom, 1 MB)
        ├─ GPT composite disk (os_composite.img → GPT header/footer)
@@ -46,8 +52,27 @@ Evidence captured in `logs/`:
   `androidboot.slot_suffix=_a`.
 - `logcat` — Android 15 `system_server` startup, `zygote64` fork, services.
 - `screenshots/droidless-realdevice-home.png` — 720×1280 RGBA PNG,
-  `com.android.launcher3` QuickstepLauncher on `CrosvmDisplay`
-  (SurfaceFlinger `HWC display 0`, `displayPowerTimer=nullopt`).
+  captured from the live guest with `adb exec-out screencap -p`.
+
+### Verified serial excerpt
+
+The following lines are from the captured `kernel.log` (CRLF removed):
+
+```
+U-Boot 2024.01-g3494261ec900-ab11954557 (Jun 04 2024 - 18:29:18 +0000)
+ANDROID: Loading ramdisk from "init_boot_a", partition 4.
+ANDROID: Loading kernel from "boot_a", partition 2.
+ANDROID: Loading vendor ramdisk from "vendor_boot_a", partition 6.
+Booting kernel at 0x02400000 with fdt at <NULL> ramdisk 0x0e400000 (0x013cc770 bytes)...
+init: [libfs_mgr] Created logical partition product_a on device /dev/block/dm-0
+init: [libfs_mgr] Created logical partition system_a on device /dev/block/dm-1
+init: [libfs_mgr] Created logical partition vendor_a on device /dev/block/dm-6
+init: processing action (sys.boot_completed=1) from (/system/etc/init/hw/init.rc:1229)
+```
+
+Host-side ADB readback confirmed `sys.boot_completed=1`, slot `_a`,
+`ro.boot.dynamic_partitions=true`, Droidless product props, and a connected
+`0.0.0.0:6520` device.
 
 ## Product target
 
@@ -223,5 +248,8 @@ product, system_ext, vendor, and dlkm.
 - `bin/launch_cvd` / `bin/stop_cvd` — host tools (extracted from
   `cvd-host_package.tar.gz`)
 - `real-device-sim.md` — this doc
-- `screenshots/droidless-realdevice-home.png` — live launcher screenshot
+- `screenshots/droidless-realdevice-home.png` — live guest screencap
+  (the device still briefly showed the Android splash during the last capture;
+  the framework reached `sys.boot_completed=1`, SystemUI, Launcher3 and
+  `sys.user.0.ce_available=true`)
 - `logs/kernel.log`, `logs/logcat`, `logs/launcher.log` — boot-chain evidence
