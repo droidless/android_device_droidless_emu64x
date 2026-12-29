@@ -275,25 +275,25 @@ the same instance **before** stripping (same 4-CPU / 3072 MB crosvm config).
 
 | Metric | Before | After | Result |
 |---|---|---|---|
-| Idle load average (1m) | 7.5 – 9.6 | 0.08 – 0.19 (latest samples 0.08, 0.11, 0.12) | −98 % |
-| Running tasks (`ps -A` count) | 429 | 389–394 (≈389 at first idle sample) | −35 to −40 |
+| Idle load average (1m) | 7.5–9.6 | 0.08–0.19 (samples 0.08, 0.11, 0.12) | −98% |
+| Running task count | 429 | 389–394 (≈389 at first idle sample) | −35 to −40 |
 | Memory | ~2.4–2.5 GB used; 149 MB swap used | 1,843 MB MemAvailable; 71 MB swap used | more headroom |
-
-`free -m`'s used column includes reclaimable cache, so the RAM row reports the
-live `MemAvailable` figure rather than comparing unlike counters.
-| Crash loop: `SecurityException: getCarrierConfig` | every ~6 s (`BlockedNumberProvider`) | 0 | eliminated |
-| Crash loop: `com.android.bluetooth` restarts | 54 restarts (`AdapterService.startProfileServices`) | 0 | eliminated |
+| `SecurityException: getCarrierConfig` loop | every ~6 s (`BlockedNumberProvider`) | 0 | eliminated |
+| Bluetooth crash-loop | 54 `AdapterService.startProfileServices` restarts | 0 | eliminated |
 | `logcat -b crash` FATAL EXCEPTION | recurring | 0 | clean |
-| `logcat` buffer (`logcat -b all -f /dev/hvc2`) | 10.1 % CPU, 178 MB log | process gone (`seriallogging` stopped) | eliminated |
+| `seriallogging` / logcat forwarder | 10.1% CPU, 178 MB log | stopped / process gone | eliminated |
 | `traced`, `traced_probes`, `traced_perf` | running | stopped | −3 daemons |
 | `statsd` | running | stopped (`ro.statsd.enable=false`) | −1 daemon |
 | `update_engine`, `update_engine_client` | running | stopped / removed | −2 daemons |
 | `tombstone_transmit` | running | stopped | −1 daemon |
 | Cuttlefish sample HALs | running | stopped | −7 services |
-| Cuttlefish demo packages | `com.android.threadnetwork.demoapp`, `com.android.cf.testapp` | denylisted / absent | removed |
-| `pm list packages` | — | 103 | minimal |
+| Cuttlefish demo packages | installed | denylisted / absent | removed |
+| `pm list packages` | — | 103 | trimmed |
 | `sys.boot_completed` | 1 | 1 | boot clean |
-| UI | stuck on Android splash | Launcher3 HOME resumed | usable |
+| UI | Android splash | Launcher3 HOME resumed | usable |
+
+`free -m`'s used column includes reclaimable cache; the post-build figure is
+reported as `MemAvailable` so unlike counters are not compared.
 
 Levers applied in firmware source (product `droidless_cf_x86_64_phone`):
 
@@ -351,8 +351,8 @@ Levers applied in firmware source (product `droidless_cf_x86_64_phone`):
 
 ### Screenshots (live guest, unlocked)
 
-- `screenshots/droidless-realdevice-home.png` — Launcher3 home, app drawer,
-  status bar, 3-button nav, all three apps (Contacts, Files, Settings) visible.
+- `screenshots/droidless-realdevice-home.png` — unlocked Launcher3 HOME,
+  status bar, search bar, wallpaper, Contacts shortcut and 3-button nav.
 - `screenshots/droidless-realdevice-settings.png` — `SettingsHomepageActivity`
   resumed, Settings list rendered.
 
