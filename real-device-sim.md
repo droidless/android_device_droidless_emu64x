@@ -248,10 +248,10 @@ product, system_ext, vendor, and dlkm.
 - `bin/launch_cvd` / `bin/stop_cvd` — host tools (extracted from
   `cvd-host_package.tar.gz`)
 - `real-device-sim.md` — this doc
-- `screenshots/droidless-realdevice-home.png` — live guest screencap
-  (the device still briefly showed the Android splash during the last capture;
-  the framework reached `sys.boot_completed=1`, SystemUI, Launcher3 and
-  `sys.user.0.ce_available=true`)
+- `screenshots/droidless-realdevice-home.png` — live guest screencap,
+  unlocked Launcher3 HOME (Round-3 build)
+- `screenshots/droidless-realdevice-settings.png` — live Settings
+  (`SettingsHomepageActivity`) screencap
 - `logs/kernel.log`, `logs/logcat`, `logs/launcher.log` — boot-chain evidence
 
 ## Status
@@ -275,10 +275,12 @@ the same instance **before** stripping (same 4-CPU / 3072 MB crosvm config).
 
 | Metric | Before | After | Result |
 |---|---|---|---|
-| Idle load average (1m) | 7.5 – 9.6 | 0.08 – 0.19 (samples 0.08, 0.12, 0.19) | −98 % |
+| Idle load average (1m) | 7.5 – 9.6 | 0.08 – 0.19 (latest samples 0.08, 0.11, 0.12) | −98 % |
 | Running tasks (`ps -A \| wc -l`) | 429 | 389 – 390 | −40 |
-| `MemAvailable` | ~650 MB | 1,843 MB (1,872 MB sampled) | +1.2 GB |
-| `MemFree` (`/proc/meminfo`) | 149 MB swap in use | 139 MB free, 71 MB swap | reclaimed |
+| Memory | ~2.4–2.5 GB used; 149 MB swap used | 1,843 MB MemAvailable; 71 MB swap used | more headroom |
+
+`free -m`'s used column includes reclaimable cache, so the RAM row reports the
+live `MemAvailable` figure rather than comparing unlike counters.
 | Crash loop: `SecurityException: getCarrierConfig` | every ~6 s (`BlockedNumberProvider`) | 0 | eliminated |
 | Crash loop: `com.android.bluetooth` restarts | 54 restarts (`AdapterService.startProfileServices`) | 0 | eliminated |
 | `logcat -b crash` FATAL EXCEPTION | recurring | 0 | clean |
@@ -356,16 +358,3 @@ Levers applied in firmware source (product `droidless_cf_x86_64_phone`):
 Capture command (both) — `adb -s 0.0.0.0:6520 exec-out screencap -p` after
 `input keyevent KEYCODE_WAKEUP` and an unlock swipe.
 
-- Verified live through `sys.boot_completed=1` and `sys.user.0.ce_available=true`.
-- U-Boot -> AVB -> slot `_a` -> GPT/super -> Linux GKI 6.6 -> init -> dynamic
-  dm-* mounts are confirmed from captured `kernel.log` excerpts.
-- The live guest currently keeps restarting `com.android.bluetooth` and the
-  launcher/home UI remains on the Android splash; this is a known provider
-  dependency issue after the Droidless `Contacts` / `ContactsProvider`
-  denylist removal. `BlockedNumberProvider` is still installed and
-  `TelecomService` still expects `com.android.contacts`, causing repeated
-  `SecurityException: Failed to find provider com.android.contacts`.
-- The boot chain and OS image are working; the launcher screenshot currently
-  reflects the Android splash, not the desktop icons, because the UI stack
-  has not settled to a resumed HOME activity.
-- VM remains running (`droidless-cvd` unit active, `crosvm` under KVM).
