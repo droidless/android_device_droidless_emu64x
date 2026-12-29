@@ -7,8 +7,8 @@
 # telemetry clients, virtualization/webcam/health extras.
 #
 # Kept: SystemUI, Settings, Launcher3QuickStep, core providers (settings,
-# telephony, media, downloads, contacts-less), permission controller, package
-# installer, latin IME, telephony core.
+# telephony, media, downloads, contacts + contacts provider for BT PBAP),
+# permission controller, package installer, latin IME, telephony core.
 
 # --- AOSP apps and demos ---
 Browser2
@@ -22,8 +22,6 @@ Music
 MusicFX
 QuickSearchBox
 SettingsIntelligence
-Contacts
-ContactsProvider
 Messaging
 messaging
 Dialer
@@ -171,3 +169,41 @@ TransparentNavigationBarOverlay
 # --- round 2: safe removals ---
 # (no telephony/provider removals: Phone/TelephonyProvider are required for
 #  boot and system_server startup; blockednumber is a provider dep chain.)
+
+# --- round 3: Cuttlefish bloat / crash-loop elimination ---
+# Roll-android style noise on Cuttlefish: the caller (system_server's
+# CarrierConfigLoader) enforces READ_PHONE_STATE against the *calling package*,
+# and the BlockedNumberProvider shares android.uid.shared with packages that
+# do not declare READ_PRIVILEGED_PHONE_STATE. Every Telecom emergency-call
+# update threw SecurityException: getCarrierConfig out of
+# BlockedNumbersManager.shouldShowEmergencyCallNotification and killed
+# system_server once per ~6 s. Fixing that needs a Java change; removing the
+# provider is the clean cut. Telecom falls back gracefully.
+BlockedNumberProvider
+# Cuttlefish telemetry: serial logcat forwarder (logcat to /dev/hvc2) was the
+# single hottest process on the guest (10% CPU at idle, >178 MB of log).
+seriallogging
+# Perfetto tracing stack — traced/traced_probes were running despite
+# persist.traced.enable=0 being overridden by base_system.mk.
+traced
+traced_probes
+traced_perf
+heapprofd
+perfetto
+# StatsD: APEX kept (bootclasspath) — daemon stopped in init.droidless.rc
+# Tombstone transmit (Cuttlefish tombstone push)
+tombstone_transmit
+# OTA/update engine — no OTA channel on a custom ROM
+update_engine
+update_engine_client
+# Cuttlefish sample HALs — no real hardware behind them
+android.hardware.gnss-service.example
+android.hardware.memtrack-service.example
+android.hardware.power-service.example
+android.hardware.sensors-service.multihal
+neuralnetworks_hal_service_aidl_sample_all
+neuralnetworks_hal_service_aidl_sample_limited
+neuralnetworks_hal_service_shim_sample
+# Cuttlefish demo/test apps
+com.android.threadnetwork.demoapp
+com.android.cf.testapp

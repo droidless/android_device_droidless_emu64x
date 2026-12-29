@@ -17,7 +17,6 @@ PRODUCT_SYSTEM_PROPERTIES += \
 
 # Overrides (base product already defines some of these; overrides win)
 PRODUCT_PROPERTY_OVERRIDES += \
-    ro.build.display.id=droidless-15-x86_64 \
     ro.product.brand=droidless \
     ro.product.name=droidless \
     ro.product.device=droidless \

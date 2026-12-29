@@ -17,6 +17,42 @@ PRODUCT_ENFORCE_ARTIFACT_PATH_REQUIREMENTS := relaxed
 # vendor/droidless/config/build_helpers.mk installs sensitive_pn.xml into
 # system/etc/, which generic_system.mk declares as its own artifact path.
 PRODUCT_ARTIFACT_PATH_REQUIREMENT_ALLOWED_LIST += system/etc/sensitive_pn.xml
+PRODUCT_ARTIFACT_PATH_REQUIREMENT_ALLOWED_LIST += product/etc/init/init.droidless.rc
+
+# --- round 3: Cuttlefish idle-load fixes ---
+# The Cuttlefish product ships a vendor init.rc that launches a serial logcat
+# forwarder (`logcat -b all -f /dev/hvc2 *:V`) as class main. On this guest it
+# was the hottest process at idle (10% CPU, 178 MB of compose log). Drop the
+# service name from the denylist's module list and kill the rc itself so no
+# init service is defined at all.
+PRODUCT_COPY_FILES := $(filter-out device/google/cuttlefish/shared/config/seriallogging.rc:%,$(PRODUCT_COPY_FILES))
+
+# traced / traced_probes / heapprofd are started by perfetto.rc on
+# persist.traced.enable. base_system.mk hard-sets that property to 1, so the
+# droidless override in props.mk loses. Re-assert it here at the end of the
+# product stack and stop the daemons if anything races us.
+PRODUCT_PROPERTY_OVERRIDES += \
+    persist.traced.enable=0 \
+    persist.traced_perf.enable=0 \
+    persist.device_config.global_settings.sys_traced=0 \
+    ro.statsd.enable=false
+
+# Cuttlefish ships tombstone_transmit in product/etc/init/init.rc (copied from
+# shared/config/init.product.rc). Same trick: the service is harmless but the
+# daemon only exists to push tombstones to the host over vsock; no host
+# consumer on this bench, so don't start it.
+PRODUCT_COPY_FILES := $(filter-out device/google/cuttlefish/shared/config/init.product.rc:%,$(PRODUCT_COPY_FILES))
+
+# Droidless 15 identity — the release codename in this tree is still
+# VanillaIceCream (pre-REL), so getprop ro.build.version.release returns "14"
+# and the display id is the AOSP AP3A.* string. Override both.
+PRODUCT_PROPERTY_OVERRIDES += \
+    ro.build.display.id=droidless-v15.0-UNOFFICIAL \
+    ro.build.version.release=15 \
+    ro.build.version.codename=REL \
+    ro.build.version.all_codenames=REL \
+    ro.build.version.incremental=droidless.20261228 \
+    ro.build.flavor=droidless_cf_x86_64_phone-userdebug
 
 # Cuttlefish phone vendor sets default_network=9. Keep that value, and expose
 # fastbootd rather than inheriting droidless's goldfish-only overrides.
@@ -24,3 +60,8 @@ PRODUCT_PROPERTY_OVERRIDES := $(filter-out ro.telephony.default_network=0 ro.fas
 
 PRODUCT_SYSTEM_PROPERTIES += ro.droidless.target=droidless_cf_x86_64_phone
 PRODUCT_PRODUCT_PROPERTIES += ro.droidless.sim=real_device
+
+# Round-3 stalls: droidless init extras (late_start stop of tracing/statsd/
+# tombstone/seriallogging/update_engine + Cuttlefish sample HALs).
+PRODUCT_COPY_FILES += \
+    device/droidless/init.droidless.rc:$(TARGET_COPY_OUT_PRODUCT)/etc/init/init.droidless.rc

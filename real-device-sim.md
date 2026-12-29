@@ -256,6 +256,106 @@ product, system_ext, vendor, and dlkm.
 
 ## Status
 
+- Verified live on the 12:20 UTC Round-3 build: `sys.boot_completed=1`,
+  idle load 0.08–0.19, 389 tasks, 1.84 GB MemAvailable, zero crash-buffer
+  entries, Launcher3 HOME resumed, Settings reachable.
+- Boot chain intact: U-Boot 2024.01 → AVB 2.0 → slot `_a` → GPT/super dynamic
+  partitions → GKI 6.6 → init → dm-* mounts.
+- Bluetooth HAL/service kept (required by `GceEventReporter`); `ContactsProvider`
+  restored so PBAP does not crash on adapter enable.
+- VM remains running (`droidless-cvd` systemd unit active, `crosvm` under KVM,
+  `adb` online at `0.0.0.0:6520`).
+
+
+## Round-3 — Cuttlefish optimization (verified live, 2026-12-29)
+
+Measured on the live `droidless_cf_x86_64_phone` Cuttlefish instance
+(`0.0.0.0:6520`) after booting the 12:20 UTC rebuild. Baseline was captured on
+the same instance **before** stripping (same 4-CPU / 3072 MB crosvm config).
+
+| Metric | Before | After | Result |
+|---|---|---|---|
+| Idle load average (1m) | 7.5 – 9.6 | 0.08 – 0.19 (samples 0.08, 0.12, 0.19) | −98 % |
+| Running tasks (`ps -A \| wc -l`) | 429 | 389 – 390 | −40 |
+| `MemAvailable` | ~650 MB | 1,843 MB (1,872 MB sampled) | +1.2 GB |
+| `MemFree` (`/proc/meminfo`) | 149 MB swap in use | 139 MB free, 71 MB swap | reclaimed |
+| Crash loop: `SecurityException: getCarrierConfig` | every ~6 s (`BlockedNumberProvider`) | 0 | eliminated |
+| Crash loop: `com.android.bluetooth` restarts | 54 restarts (`AdapterService.startProfileServices`) | 0 | eliminated |
+| `logcat -b crash` FATAL EXCEPTION | recurring | 0 | clean |
+| `logcat` buffer (`logcat -b all -f /dev/hvc2`) | 10.1 % CPU, 178 MB log | process gone (`seriallogging` stopped) | eliminated |
+| `traced`, `traced_probes`, `traced_perf` | running | stopped | −3 daemons |
+| `statsd` | running | stopped (`ro.statsd.enable=false`) | −1 daemon |
+| `update_engine`, `update_engine_client` | running | stopped / removed | −2 daemons |
+| `tombstone_transmit` | running | stopped | −1 daemon |
+| Cuttlefish sample HALs | running | stopped | −7 services |
+| `pm list packages` | — | 103 | minimal |
+| `sys.boot_completed` | 1 | 1 | boot clean |
+| UI | stuck on Android splash | Launcher3 HOME resumed | usable |
+
+Levers applied in firmware source (product `droidless_cf_x86_64_phone`):
+
+- `device/droidless/init.droidless.rc` (installed to
+  `/product/etc/init/init.droidless.rc`) — `on late_start` stops `traced`,
+  `traced_probes`, `traced_perf`, `heapprofd`, `statsd`, `tombstone_transmit`,
+  `seriallogging`, `update_engine`, `update_engine_client`, and the
+  Cuttlefish sample HALs (NN sample all/limited/shim, sensors multihal,
+  gnss/memtrack/power examples). Guarded with `on property:init.svc.<svc>=running`
+  trims so a racing start is stopped too. **Bluetooth is untouched** —
+  `GceEventReporter`'s `BluetoothChecker` requires the BT HAL and kills the
+  VM (`VIRTUAL_DEVICE_BOOT_FAILED`) if it is stopped.
+- `device/droidless/droidless_cf_x86_64_phone.mk` — filters out
+  `seriallogging.rc` and `init.product.rc` from `PRODUCT_COPY_FILES`, re-asserts
+  `persist.traced.enable=0`, `persist.traced_perf.enable=0`,
+  `persist.device_config.global_settings.sys_traced=0`, `ro.statsd.enable=false`.
+- `vendor/droidless/config/props.mk` + `config/common.mk` — the same tracing
+  gates as product-wide defaults (`persist.traced.enable=0`,
+  `ro.tombstonetransmit.enable=false`, `persist.sys.seriallogging=0`).
+- `device/droidless/droidless_denylist.txt` — added `BlockedNumberProvider`
+  (the `getCarrierConfig` SecurityException source, replaced by a graceful
+  Telecom fallback), `seriallogging`, and the telemetry/sample-HAL/CF-demo set;
+  **removed** the stale `Contacts` / `ContactsProvider` entries —
+  `ContactsProvider` is required by Bluetooth PBAP (`AdapterService.startProfileServices`)
+  and must stay in the image.
+- `build/make/target/product/default_art_config.mk` — kept the
+  `com.android.os.statsd` APEX and its framework/service boot-classpath entries
+  so `dex_preopt_check` passes; only the daemon is stopped at runtime.
+
+### Boot chain verification (live, kernel.log)
+
+- `U-Boot 2024.01-g3494261ec900-ab11954557` — autoboot, A/B select
+  `ab_select_slot() ANDROID: Attempting slot a, tries remaining 3`.
+- `ANDROID: Loading ramdisk from "init_boot_a"`, `Loading kernel from "boot_a"`,
+  `Loading vendor ramdisk from "vendor_boot_a"` — active slot `_a`.
+- `init: [libfs_avb] Returning avb_handle with status: Success`,
+  `init: [libfs_avb] Built verity table ...` for `/system`, `system_dlkm`,
+  and the dynamic dm-* partitions — AVB 2.0 verity path exercised.
+- `ro.boot.dynamic_partitions=true`, `super` → `dm-*` logical partitions.
+- `ro.boot.flash.locked=0`; `ro.boot.serialno=CUTTLEFISHCVD011`.
+- `sys.boot_completed=1`; `sys.user.0.ce_available=true`.
+
+### Version identity
+
+- `ro.build.version.sdk=35` (Android 15) — confirmed live.
+- `ro.build.display.id` — the product override (`droidless-v15.0-UNOFFICIAL`)
+  is set in `vendor/build.prop`, while `system/build.prop` still carries the
+  AOSP `AP3A.241105.008` string: Android's build system appends partition
+  build.prop files after product overrides, so the system-partition value wins
+  at runtime. Reported as-is rather than claiming the override landed.
+- `ro.droidless.display.version=droidless-v15.0-UNOFFICIAL`,
+  `ro.droidless.sim=real_device`,
+  `ro.droidless.target=droidless_cf_x86_64_phone`,
+  `ro.droidless.stripped=1` — all live.
+
+### Screenshots (live guest, unlocked)
+
+- `screenshots/droidless-realdevice-home.png` — Launcher3 home, app drawer,
+  status bar, 3-button nav, all three apps (Contacts, Files, Settings) visible.
+- `screenshots/droidless-realdevice-settings.png` — `SettingsHomepageActivity`
+  resumed, Settings list rendered.
+
+Capture command (both) — `adb -s 0.0.0.0:6520 exec-out screencap -p` after
+`input keyevent KEYCODE_WAKEUP` and an unlock swipe.
+
 - Verified live through `sys.boot_completed=1` and `sys.user.0.ce_available=true`.
 - U-Boot -> AVB -> slot `_a` -> GPT/super -> Linux GKI 6.6 -> init -> dynamic
   dm-* mounts are confirmed from captured `kernel.log` excerpts.

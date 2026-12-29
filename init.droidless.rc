@@ -1,0 +1,48 @@
+# droidless init extras — installed to /product/etc/init/init.droidless.rc.
+# Runs late_start; disables telemetry/tracing daemons and unneeded Cuttlefish
+# helpers that the base product still starts. Nothing here touches the boot
+# chain (AVB / A/B / super) or the launcher/SystemUI/Settings path.
+# BLUETOOTH IS DELIBERATELY NOT STOPPED: Cuttlefish's GceEventReporter
+# requires the Bluetooth HAL to report VIRTUAL_DEVICE_BOOT_COMPLETED; stopping
+# it makes run_cvd kill the VM (VIRTUAL_DEVICE_BOOT_FAILED: Dependencies not
+# ready after 10 checks: Bluetooth).
+
+on late_start
+    # Perfetto tracing stack — base_system.mk hard-sets persist.traced.enable=1.
+    stop traced
+    stop traced_probes
+    stop traced_perf
+    stop heapprofd
+    # StatsD telemetry
+    stop statsd
+    # Cuttlefish tombstone push + serial logcat forwarder
+    stop tombstone_transmit
+    stop seriallogging
+    # OTA engine — no OTA channel on droidless
+    stop update_engine
+    stop update_engine_client
+    # Cuttlefish sample HALs (no hardware behind them on this bench)
+    stop neuralnetworks_hal_service_aidl_sample_all
+    stop neuralnetworks_hal_service_aidl_sample_limited
+    stop neuralnetworks_hal_service_shim_sample
+    stop android.hardware.sensors-service.multihal
+    stop android.hardware.gnss-service.example
+    stop android.hardware.memtrack-service.example
+    stop android.hardware.power-service.example
+
+on property:persist.traced.enable=1
+    setprop persist.traced.enable 0
+    stop traced
+    stop traced_probes
+
+on property:init.svc.statsd=running
+    stop statsd
+
+on property:init.svc.update_engine=running
+    stop update_engine
+
+on property:init.svc.tombstone_transmit=running
+    stop tombstone_transmit
+
+on property:init.svc.seriallogging=running
+    stop seriallogging
