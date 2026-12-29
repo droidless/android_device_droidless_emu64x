@@ -276,7 +276,7 @@ the same instance **before** stripping (same 4-CPU / 3072 MB crosvm config).
 | Metric | Before | After | Result |
 |---|---|---|---|
 | Idle load average (1m) | 7.5 – 9.6 | 0.08 – 0.19 (latest samples 0.08, 0.11, 0.12) | −98 % |
-| Running tasks (`ps -A \| wc -l`) | 429 | 389 – 390 | −40 |
+| Running tasks (`ps -A` count) | 429 | 389–394 (≈389 at first idle sample) | −35 to −40 |
 | Memory | ~2.4–2.5 GB used; 149 MB swap used | 1,843 MB MemAvailable; 71 MB swap used | more headroom |
 
 `free -m`'s used column includes reclaimable cache, so the RAM row reports the
@@ -290,6 +290,7 @@ live `MemAvailable` figure rather than comparing unlike counters.
 | `update_engine`, `update_engine_client` | running | stopped / removed | −2 daemons |
 | `tombstone_transmit` | running | stopped | −1 daemon |
 | Cuttlefish sample HALs | running | stopped | −7 services |
+| Cuttlefish demo packages | `com.android.threadnetwork.demoapp`, `com.android.cf.testapp` | denylisted / absent | removed |
 | `pm list packages` | — | 103 | minimal |
 | `sys.boot_completed` | 1 | 1 | boot clean |
 | UI | stuck on Android splash | Launcher3 HOME resumed | usable |
