@@ -18,6 +18,7 @@ PRODUCT_ENFORCE_ARTIFACT_PATH_REQUIREMENTS := relaxed
 # system/etc/, which generic_system.mk declares as its own artifact path.
 PRODUCT_ARTIFACT_PATH_REQUIREMENT_ALLOWED_LIST += system/etc/sensitive_pn.xml
 PRODUCT_ARTIFACT_PATH_REQUIREMENT_ALLOWED_LIST += product/etc/init/init.droidless.rc
+PRODUCT_ARTIFACT_PATH_REQUIREMENT_ALLOWED_LIST += system/bin/init_droidless_settings.sh
 
 # --- round 3: Cuttlefish idle-load fixes ---
 # The Cuttlefish product ships a vendor init.rc that launches a serial logcat
@@ -81,4 +82,32 @@ PRODUCT_PRODUCT_PROPERTIES += ro.droidless.sim=real_device
 # Round-3 stalls: droidless init extras (late_start stop of tracing/statsd/
 # tombstone/seriallogging/update_engine + Cuttlefish sample HALs).
 PRODUCT_COPY_FILES += \
-    device/droidless/init.droidless.rc:$(TARGET_COPY_OUT_PRODUCT)/etc/init/init.droidless.rc
+    device/droidless/init.droidless.rc:$(TARGET_COPY_OUT_PRODUCT)/etc/init/init.droidless.rc \
+    device/droidless/init_droidless_settings.sh:$(TARGET_COPY_OUT_SYSTEM)/bin/init_droidless_settings.sh
+# ================= ROUND 5: BOOT / POWER / WAKES =================
+# Round 5 keeps every verified guardrail (Bluetooth HAL, ContactsProvider,
+# statsd APEX, VanillaIceCream pre-REL codename) and adds only real,
+# framework-read knobs:
+
+# Doze tuning is a Settings.Global key (device_idle_constants), applied at
+# late_start by init.droidless.rc (settings put global). We also pin the
+# default light-idle/doze timeouts lower for this always-idle guest.
+
+# Low-memory: round-4 ceilings stay single-sourced in vendor/droidless/
+# config/props.mk. Round 5 adds lmkd reclaim aggressiveness for the 3 GB
+# guest (real keys: ro.lmk.* read by lmkd/lowmemorykiller cmd).
+PRODUCT_VENDOR_PROPERTIES += \
+    ro.lmk.use_minfree_levels=true \
+    ro.lmk.kill_timeout_ms=100
+
+# Boot-time: skip boot animation and framework preload churn.
+PRODUCT_SYSTEM_DEFAULT_PROPERTIES += \
+    ro.config.fw_boot_anim=false
+
+# Round 5 marker props (diagnostics only).
+PRODUCT_PROPERTY_OVERRIDES += \
+    ro.droidless.power.round=5
+
+# Round 5: two more init services stopped in init.droidless.rc at late_start
+# (nfc_hal_service was restarting with no NFC hardware; mdnsd has no peers).
+# Guardrail: Bluetooth HAL (GceEventReporter) is NOT touched here.

@@ -247,3 +247,7 @@ com.android.dynsystem
 com.android.sharedstoragebackup
 # Wallpaper/theme chooser bits already covered by AOSP app removal; keep the
 # managed provisioning/safety-center resource packages (framework refs).
+# --- round 5: power/boot optimization removals ---
+MtpService
+DeviceLockController
+SharedStorageBackup

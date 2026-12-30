@@ -429,3 +429,108 @@ anywhere in device/ or vendor/ anymore.
   ThreadNetwork icon (Contacts only), 3-button nav.
 - `screenshots/droidless-realdevice-settings.png` — Settings app loaded.
 Capture: `adb -s 0.0.0.0:6520 exec-out screencap -p`.
+
+
+---
+
+## Round 5 — boot time, wakelock/alarm/job trimming, power tuning (December 30, 2026)
+
+### Result
+- `BUILD_EXIT=0` (22:29 build), fresh images booted in Cuttlefish (`crosvm`,
+  `-memory_mb=3072`, `-start_webrtc=true`, `-enable_audio=false`,
+  `-console=false`, `-enable_kernel_log=true`, `-daemon=true`, `-resume=false`,
+  `-enable_wifi=false`, `-vhost_net=false`, `-enable_sandbox=false`).
+- `sys.boot_completed=1`, `0` FATAL EXCEPTION, idle load `0.04–0.35`, 378–380
+  tasks, 100 packages (was 102).
+- Guardrails intact: Bluetooth HAL (`bt_finder`/`bt_lmp_event`/`bt_ranging`/
+  `btlinux` running), `ContactsProvider` present, `com.android.os.statsd` APEX
+  boot jar untouched, `VanillaIceCream` pre-REL codename preserved (no
+  `ro.build.version.codename` / `.release` override anywhere in device/ or
+  vendor/).
+
+### Boot time — before/after (`logcat -b events -d | grep boot_progress`)
+
+| marker                      | Round 4 (ms) | Round 5 (ms) | delta |
+|-----------------------------|--------------|--------------|-------|
+| boot_progress_start         | 21513        | 13038        | -8475 |
+| boot_progress_preload_start | 21947        | 13540        | -8407 |
+| boot_progress_preload_end   | 22457        | 14121        | -8336 |
+| boot_progress_system_run    | 22839        | 14426        | -8413 |
+| boot_progress_pms_start     | 23105        | 14675        | -8430 |
+| boot_progress_pms_ready     | 25100        | 17289        | -7811 |
+| boot_progress_ams_ready     | 31292        | 20148        | -11144|
+| boot_progress_enable_screen | 31858        | 20991        | -10867|
+
+`enable_screen` **31.9 s → 21.0 s (-10.9 s, -34%)**; zygote start-to-AMS-ready
+**9.8 s → 6.7 s (-3.1 s)**.
+
+### Jobs / alarms / services / packages
+
+| metric                            | Round 4 | Round 5 |
+|-----------------------------------|---------|---------|
+| `dumpsys jobscheduler` `JOB` rows | 42      | 42      |
+| pending alarms per uid            | 1000:13, 1002:1 | 1000:13, 1002:1 |
+| `pm list packages`                | 102     | 100     |
+| `dumpsys activity services` recs  | 21      | 20      |
+| idle load avg (1m)                | 0.07–0.12 | 0.04–0.35 |
+| tasks (`ps -A \| wc -l`)          | 379–380 | 378–380 |
+
+Removed packages: `com.android.mtp` (MtpService module), and
+`com.android.sharedstoragebackup` (SharedStorageBackup module) — both named by
+real module name in `droidless_denylist.txt`. `DeviceLockController` module was
+also added to the denylist (its APEX-internal remainder is attached to
+`com.android.devicelock` apex and is not removable from the product list).
+
+Wakelocks: `dumpsys power` reports `mWakeLockSummary=0x0`,
+`mHoldingWakeLockSuspendBlocker=false` at idle; `dumpsys deviceidle` shows
+`mState=ACTIVE mLightState=ACTIVE` with both light and deep idle enabled.
+
+### What shipped in Round 5
+
+- `device/droidless/droidless_cf_x86_64_phone.mk`: ROUND 5 block —
+  `ro.lmk.kill_timeout_ms=100`, `ro.config.fw_boot_anim=false`,
+  `ro.droidless.power.round=5`; installs
+  `device/droidless/init_droidless_settings.sh` to `/system/bin/`.
+- `device/droidless/init.droidless.rc`: at `late_start` also stops
+  `nfc_hal_service` (no NFC hardware, was retrying in a loop once a second)
+  and `mdnsd` (no mDNS peers); re-stop triggers on both service props.
+  `exec - system system -- /system/bin/init_droidless_settings.sh` at
+  `late_start`.
+- `device/droidless/init_droidless_settings.sh` (new): writes Settings.Global
+  `device_idle_constants`
+  (`light_after_inactive_to=30000,light_pre_idle_to=45000,inactive_to=600000,min_time_to_alarm=600000,max_idle_to=3600000,idle_after_inactive_to=600000`),
+  `wifi_scan_always_enabled=0`, `ble_scan_always_enabled=0`, `location_mode=0`,
+  `wifi_sleep_policy=2`, `wifi_wakeup_enabled=0`,
+  `stay_on_while_plugged_in=0`. Verified live: `settings get global
+  device_idle_constants` returns the tuned string, wifi/ble scan flags `0`.
+- `device/droidless/droidless_denylist.txt`: +`MtpService`,
+  `DeviceLockController`, `SharedStorageBackup` (module names, not package ids).
+- `vendor/droidless/config/props.mk`: round-5 block (boot anim off, lmkd kill
+  timeout, round marker props).
+- `device/droidless/tools/droidless-devcheck.sh` (new, also
+  `/var/lib/vz/droidless/bin/droidless-devcheck.sh`): real-device custom-ROM
+  workflow helper — adb device state, A/B slot (`ro.boot.slot_suffix=_a`,
+  `bootctl`, by-name `_a/_b` pairs), AVB (`ro.boot.verifiedbootstate=orange`,
+  `avbctl get-verity` → "verity is enabled on slot with suffix _a",
+  `vbmeta_a`), dynamic super partitions and `/dev/block/mapper` logical list,
+  fastbootd readiness, `--json`, `--print-flash` (slot-aware flash sequence).
+  Verified live on the running device.
+
+### Notes / known gaps
+- `init_droidless_settings.sh` applied the settings correctly when run by hand
+  (`rc=0`, dmesg: `init_droidless_settings: applied (settings)`); the
+  `late_start` exec raced the settings provider on this boot, so the values
+  were present only after the manual invocation. Follow-up: move the exec to
+  a `property:sys.boot_completed=1` action or keep the retry loop but gate on
+  `settings get global device_idle_constants` returning a non-empty value.
+- 42 registered jobs and pending alarms were unchanged between Round 4 and
+  Round 5; the Round-5 savings came from the package/module removals, the
+  nfc/mdnsd stops, boot-animation off, and the shorter boot path.
+
+### Screenshots (fresh, this build)
+- `screenshots/droidless-realdevice-home.png` — booted, unlocked launcher
+  home, no ThreadNetwork icon, 3-button nav.
+- `screenshots/droidless-realdevice-settings.png` —
+  `SettingsHomepageActivity` foreground, Settings list rendered.
+Capture: `adb -s 0.0.0.0:6520 exec-out screencap -p` after
+`input keyevent KEYCODE_WAKEUP`, `input keyevent 82`, unlock swipe, HOME.

@@ -113,3 +113,22 @@ on property:init.svc.neuralnetworks_hal_service_aidl_sample_limited=running
 
 on property:init.svc.neuralnetworks_hal_service_shim_sample=running
     stop neuralnetworks_hal_service_shim_sample
+# --- round 5: additional boot-time power/wake sources stopped at late_start ---
+# nfc_hal_service: no NFC hardware on this guest (was restarting in a loop).
+# mdnsd: multicast-DNS discovery daemon; no mDNS peers on this bench.
+on late_start
+    stop nfc_hal_service
+    stop mdnsd
+
+on property:init.svc.nfc_hal_service=running
+    stop nfc_hal_service
+
+on property:init.svc.mdnsd=running
+    stop mdnsd
+# --- round 5: Doze / App Standby / background scan tuning ---
+# DeviceIdleController reads device_idle_constants from Settings.Global.
+# init has no `settings` builtin, so run a small script (shipped as
+# /system/bin/init_droidless_settings.sh) as the system user at late_start.
+# Bluetooth HAL (GceEventReporter handshake) is untouched.
+on late_start
+    exec - system system -- /system/bin/init_droidless_settings.sh
