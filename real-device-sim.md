@@ -781,3 +781,149 @@ read `/vendor/build.prop`).
   `com.android.rkpd`, `com.android.virt`, `com.android.apex.cts.shim`).
 - `webview.apk` (217 MB in `product/app`) and `com.android.virt.apex` (81 MB)
   are the next footprint targets after that.
+
+## Round 8 — 19/19 selftest, APEX payload trim landed, zRAM/I/O hardening (December 30, 2026)
+
+### What changed
+
+1. **Five Round-7 APEX patches verified in the tree and rebuilt.** The previous
+   Round-7 build was a 13:27 artifact predating the 13:45 edits, so the six
+   APEX-bundled packages were still installed. This round rebuilt after the
+   patch timestamps and the payload trim is now live:
+   - `packages/modules/Wifi/apex/Android.bp` — `WifiDialog` removed from `apps:`
+   - `packages/modules/DeviceLock/apex/Android.bp` — `apps: [ ]`
+   - `packages/modules/RemoteKeyProvisioning/apex/Android.bp` — `apps: []`
+   - `packages/modules/Virtualization/apex/Android.bp` — `VmLauncherApp` removed
+     from the `release_avf_support_custom_vm_with_paravirtualized_devices` block
+   - `build/make/target/product/updatable_apex.mk` — cts shim prebuilt commented out
+   APEX module registrations were left intact (the `service-*` compile graph needs
+   them). `com.android.virt.apex` shrank 81,068,032 → 81,018,880 B and
+   `com.android.devicelock.apex` 6,381,568 → 397,312 B,
+   `com.android.rkpd.apex` 1,478,656 → 356,352 B, `com.android.wifi.capex`
+   3,411,968 → 2,973,696 B; `com.android.apex.cts.shim.apex` is gone.
+   `com.android.virt` stays: it is in `PRODUCT_APEX_BOOT_JARS`
+   (`framework-virtualization`) and dropping it breaks the ART classpath.
+   `webview.apk` was left in place — Settings/WebView-dependent components need it.
+2. **`ro.droidless.round=8`** in `device/droidless/droidless_cf_x86_64_phone.mk`
+   (line 125, incremented in place — no duplicate sysprop). Stale
+   `out/.../system/build.prop` and `out/.../vendor/build.prop` deleted before the
+   build so both regenerated.
+3. **zRAM / I/O / idle hardening (round 8 blocks).**
+   - `init.droidless.rc`: on `boot_completed` pins zRAM to `lz4`, `read_ahead_kb=0`,
+     `nomerges=2`, `scheduler=none`, `rotational=0`; on `boot` disables zswap,
+     THP, `page-cluster=0`, `sched_autogroup`, `swappiness=100`,
+     `vfs_cache_pressure=150`, `dirty_writeback_centisecs=3000`.
+     Verified live: `comp_algorithm` reads `lzo lzo-rle [lz4] zstd`.
+   - `init_droidless_settings.sh`: idle/wakelock block (auto_time/zone off,
+     wifi_wakeup/ble_scan off, network_avoid_bad_wifi off,
+     low_power_trigger_level=0, bugreport_in_power_menu off, screensaver off,
+     animation scales 0.5), applied before the trailing `exit 0`.
+4. **SELinux / crashes:** `dmesg` and `logcat -b all -d` show 0 `avc: denied`
+   lines on the running guest (`getenforce`=Enforcing) — nothing to clean.
+   `0 FATAL EXCEPTION` in the crash buffer.
+
+### Build
+
+`systemd-run --unit=droidless-cf-build --collect --uid=system --gid=system
+ --property=MemoryMax=infinity --property=CPUQuota=1200% --property=SupplementaryGroups=kvm
+ .../bin/build_cuttlefish.sh` → `BUILD_EXIT=0` (10:24 wall).
+
+### Boot / launch fix (round 8)
+
+The relaunch initially failed `status=216/GROUP`:
+`systemd-run --property=SupplementaryGroups=kvm,cvdnetwork` is parsed as ONE
+group name (systemd splits `SupplementaryGroups` on spaces, not commas) and
+no such group exists. `id system` already carries `kvm` and `cvdnetwork`, so
+the unit was started without `SupplementaryGroups` (just `--uid=system
+--gid=system --property=Environment=HOME=.../cf-host`, `-daemon=false`,
+`-vm_manager=crosvm -memory_mb=3072 -start_webrtc=true`). Unit `droidless-cvd`
+stayed `active`.
+
+### Live metrics after boot
+
+| metric | value |
+|---|---:|
+| `sys.boot_completed` | 1 |
+| `ro.droidless.round` (`/vendor/build.prop`) | 8 |
+| `loadavg` 1m (settled) | 0.07 (0.31 shortly after boot) |
+| `ps -A \| wc -l` | 384 → 374 after settle (< 385) |
+| `FATAL EXCEPTION` (crash buffer) | 0 |
+| `avc: denied` (dmesg + logcat) | 0 |
+| MemFree / MemTotal (`free -m`) | 168 / 2958 MB |
+| package count | all 10 stripped packages absent |
+
+### Partition images (after Round-8 build)
+
+| image | bytes | MB |
+|---|---:|---:|
+| system.img | 683,323,392 | 651.7 |
+| system_ext.img | 171,212,800 | 163.3 |
+| product.img | 166,547,456 | 158.8 |
+| vendor.img | 152,993,792 | 145.9 |
+
+(round-7: system 688,357,376 → 683,323,392 = −5.0 MB; system_ext unchanged at
+171,212,800; product/vendor unchanged.)
+
+### Selftest — 19/19 PASS
+
+`bin/droidless-selftest.sh --serial 0.0.0.0:6520`:
+
+```
+[PASS] boot_completed  sys.boot_completed=1
+[PASS] ab_slot         ro.boot.slot_suffix=_a
+[PASS] avb_state       verifiedbootstate=orange
+[PASS] super_dynamic   dynamic_partitions=true, super present
+[PASS] bootloader_unlocked ro.boot.flash.locked=0
+[PASS] ab_partitions   vbmeta_a/b + boot_a/b present
+[PASS] uboot           U-Boot 2024.01-g3494261ec900-ab11954557
+[PASS] fatal_exceptions 0 FATAL EXCEPTION in crash buffer
+[PASS] idle_load       loadavg1=0.07 (<0.5)
+[PASS] task_count      tasks=384 (<385)
+[PASS] bloat_absent    10 stripped packages absent
+[PASS] essential_apps  10 essential packages present
+[PASS] stripped_binaries 8 diagnostic binaries absent
+[PASS] media_trimmed   ringtones=1 (<=3 kept)
+[PASS] vndk_trimmed    no com.android.vndk.v3x.apex on /system_ext
+[PASS] statsd_apex     com.android.os.statsd APEX mounted
+[PASS] bluetooth_kept  com.android.bluetooth present (BT HAL)
+[PASS] codename        ro.build.version.codename=VanillaIceCream
+[PASS] customizer_tests customizer/test_server.py OK
+---- 19/19 passed, 0 failed ----
+```
+
+### Customizer
+
+- `server.py` catalog grew 82 → 85: added `zram-tuning`, `idle-io-hardening`,
+  `idle-settings-hardening` (all `Safety=Safe`, keep by default; they map to the
+  round-8 init blocks rather than denylist modules).
+- `test_server.py` gained `test_round8_runtime_hardening_features_present_and_retained`;
+  10 tests OK. `__pycache__` removed, `.gitignore` already covers it.
+- Service restarted (`droidless-customizer.service`), `GET /` → 200,
+  `/api/health` → `{"ok": true, "features": 85}`.
+
+### Screenshots (fresh, unlocked)
+
+- `screenshots/droidless-realdevice-home.png` (679,988 B) — QuickstepLauncher
+  focused; `mCurrentFocus=com.android.launcher3/...QuickstepLauncher`.
+- `screenshots/droidless-realdevice-settings.png` (90,507 B) — SettingsHomepageActivity
+  focused.
+
+### Repos pushed to @droidless
+
+- `android_device_droidless_emu64x` — round-8 init/prop/denylist + screenshots.
+- `android_build` — round-7 cts-shim `updatable_apex.mk` patch mirrored.
+- NEW `android_packages_modules_Wifi`, `android_packages_modules_DeviceLock`,
+  `android_packages_modules_RemoteKeyProvisioning`, `android_packages_modules_Virtualization`
+  — apex `Android.bp` mirrors created and pushed.
+- `droidless-customizer` — server/test updates.
+
+### Carried forward to Round 9
+
+- `com.android.virt.apex` is still 81 MB and is only needed for
+  `framework-virtualization` in the boot classpath; a real cut means removing
+  `com.android.virt` from `PRODUCT_APEX_BOOT_JARS` and the ART classpath fragment,
+  not just from `PRODUCT_PACKAGES` (a denylist line is a no-op there).
+- `webview.apk` (217 MB in product/app) remains the largest single product item.
+- Cuttlefish boot still enumerates ~180 `[kworker/R-...]` threads; task count
+  hovers 374–384 (limit 385) — a runtime `zram` mm_stat/`free` audit before
+  further memory cuts.

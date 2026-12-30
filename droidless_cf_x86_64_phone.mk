@@ -122,7 +122,7 @@ PRODUCT_PROPERTY_OVERRIDES += \
 # notifications and alarms from PRODUCT_COPY_FILES.
 # Round 6 marker props (diagnostics only; no release/codename overrides).
 PRODUCT_PROPERTY_OVERRIDES += \
-    ro.droidless.round=7 \
+    ro.droidless.round=8 \
     ro.droidless.footprint=minimal
 
 PRODUCT_PROPERTY_OVERRIDES += \

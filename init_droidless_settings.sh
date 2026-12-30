@@ -59,5 +59,22 @@ settings put secure adaptive_battery_management_enabled 0
 settings put secure touch_exploration_enabled 0
 settings put secure accessibility_display_inversion_enabled 0
 
+# --- round 8: idle/wakelock hardening ---
+# Drop the remaining background sync/wakelock sources that have no consumer on
+# this guest (no accounts, no network sync, no radios).
+settings put global auto_time 0
+settings put global auto_time_zone 0
+settings put global wifi_wakeup_enabled 0
+settings put global ble_scan_always_enabled 0
+settings put global network_avoid_bad_wifi 0
+settings put global low_power_trigger_level 0
+settings put global bugreport_in_power_menu 0
+settings put secure screensaver_enabled 0
+settings put secure screensaver_activate_on_sleep 0
+settings put secure screensaver_activate_on_dock 0
+settings put global animator_duration_scale 0.5
+settings put global transition_animation_scale 0.5
+settings put global window_animation_scale 0.5
+
 echo "$LOG_TAG: applied (settings) after $i polls" > /dev/kmsg 2>/dev/null
 exit 0
