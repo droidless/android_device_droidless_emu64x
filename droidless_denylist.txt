@@ -251,3 +251,31 @@ com.android.sharedstoragebackup
 MtpService
 DeviceLockController
 SharedStorageBackup
+
+# --- round 6: partition footprint — diagnostics, test binaries, unused tools ---
+# These are all PRODUCT_PACKAGES in base_system.mk; removing them here drops
+# the binaries from /system/bin (no bugreport/incidentd/profcollectd on a
+# guest where no host consumer exists).  Bluetooth HAL and the statsd APEX
+# are deliberately NOT in this list — see init.droidless.rc header.
+incidentd
+incident_helper
+incident-helper-cmd
+dumpstate
+bugreport
+bugreportz
+bugreport_procdump
+profcollectd
+profcollectctl
+layertracegenerator
+simpleperf
+simpleperf_app_runner
+tcpdump
+boringssl_self_test
+boringssl_self_test_vendor
+# Cuttlefish CLI-side test helpers with no on-device caller
+cuttlefish_sensor_injection
+# AOSP sounds: keep only the three default tones actually referenced by
+# ro.config.* (Ring_Synth_04.ogg / pixiedust.ogg / Alarm_Classic.ogg) plus
+# the keyclick UI set; the rest of AllAudio.mk's 102 ringtones + 75
+# notifications + 12 alarms are stripped from PRODUCT_COPY_FILES in the
+# product makefile below, not here (they are copy targets, not modules).

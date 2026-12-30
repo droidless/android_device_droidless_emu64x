@@ -1,0 +1,226 @@
+#!/usr/bin/env bash
+# droidless-selftest.sh — automated real-device self-test for the Droidless
+# Cuttlefish target (droidless_cf_x86_64_phone).
+#
+# Exits 0 only when ALL checks pass:
+#   1. boot chain props: U-Boot/AVB/A-B/super verified
+#   2. sys.boot_completed=1 (and stays stable across a second read)
+#   3. zero FATAL EXCEPTION in the crash logcat buffer
+#   4. idle load average (1m) < 0.5
+#   5. task count < 385
+#   6. key stripped bloat packages absent
+#   7. essential apps present
+#   8. customizer/test_server.py unittest suite passes
+#
+# Usage: droidless-selftest.sh [--serial 0.0.0.0:6520] [--json] [--quiet]
+# Env:   ANDROID_SERIAL, DROIDLESS_ADB (path to adb), DROIDLESS_ROOT (repo root)
+
+set -u
+
+SERIAL="${ANDROID_SERIAL:-0.0.0.0:6520}"
+ROOT="${DROIDLESS_ROOT:-/var/lib/vz/droidless}"
+ADB="${DROIDLESS_ADB:-}"
+JSON=0
+QUIET=0
+
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --serial) SERIAL="$2"; shift 2 ;;
+        --json)   JSON=1; shift ;;
+        --quiet)  QUIET=1; shift ;;
+        -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
+        *) echo "unknown arg: $1" >&2; exit 2 ;;
+    esac
+done
+
+if [ -z "$ADB" ]; then
+    if [ -x "$ROOT/cf-host/bin/adb" ]; then
+        ADB="$ROOT/cf-host/bin/adb"
+    else
+        ADB="$(command -v adb 2>/dev/null || true)"
+    fi
+fi
+
+FAILS=0
+PASSES=0
+ROWS=()
+
+row() { # name status detail
+    ROWS+=("{\"check\":\"$1\",\"status\":\"$2\",\"detail\":\"$3\"}")
+    if [ "$2" = "PASS" ]; then PASSES=$((PASSES + 1)); else FAILS=$((FAILS + 1)); fi
+    if [ "$JSON" -eq 0 ] && [ "$QUIET" -eq 0 ]; then
+        printf '  [%-4s] %-34s %s\n' "$2" "$1" "$3"
+    fi
+}
+
+sh_dev() { "$ADB" -s "$SERIAL" shell "$1" 2>/dev/null | tr -d '\r'; }
+
+if [ -z "$ADB" ] || [ ! -x "$ADB" ]; then
+    echo "selftest: no adb binary (set DROIDLESS_ADB)" >&2
+    exit 3
+fi
+
+STATE="$( "$ADB" -s "$SERIAL" get-state 2>/dev/null | tr -d '\r' )"
+if [ "$STATE" != "device" ]; then
+    echo "selftest: device $SERIAL not online (state=${STATE:-none})" >&2
+    exit 2
+fi
+
+[ "$JSON" -eq 0 ] && [ "$QUIET" -eq 0 ] && echo "droidless-selftest: serial=$SERIAL"
+
+# ---------- 1. boot chain: U-Boot / AVB / A-B / super ----------
+BOOT=""
+for _ in 1 2 3 4 5 6 7 8 9 10; do
+    BOOT="$(sh_dev 'getprop sys.boot_completed')"
+    [ "$BOOT" = "1" ] && break
+    sleep 3
+done
+if [ "$BOOT" = "1" ]; then row "boot_completed" PASS "sys.boot_completed=1"
+else row "boot_completed" FAIL "sys.boot_completed=${BOOT:-unset}"; fi
+
+SLOT="$(sh_dev 'getprop ro.boot.slot_suffix')"
+case "$SLOT" in
+    _a|_b) row "ab_slot" PASS "ro.boot.slot_suffix=$SLOT" ;;
+    *)     row "ab_slot" FAIL "ro.boot.slot_suffix=${SLOT:-unset}" ;;
+esac
+
+VBS="$(sh_dev 'getprop ro.boot.verifiedbootstate')"
+case "$VBS" in
+    orange|green|yellow) row "avb_state" PASS "verifiedbootstate=$VBS" ;;
+    *)                   row "avb_state" FAIL "verifiedbootstate=${VBS:-unset}" ;;
+esac
+
+DP="$(sh_dev 'getprop ro.boot.dynamic_partitions')"
+BYNAME="$(sh_dev 'ls /dev/block/by-name 2>/dev/null | tr "\n" " "')"
+case " $BYNAME " in *" super "*)
+    if [ "$DP" = "true" ]; then row "super_dynamic" PASS "dynamic_partitions=true, super present"
+    else row "super_dynamic" FAIL "dynamic_partitions=${DP:-unset}"; fi ;;
+    *) row "super_dynamic" FAIL "no /dev/block/by-name/super" ;;
+esac
+
+FLASH="$(sh_dev 'getprop ro.boot.flash.locked')"
+[ "$FLASH" = "0" ] && row "bootloader_unlocked" PASS "ro.boot.flash.locked=0" \
+                   || row "bootloader_unlocked" FAIL "ro.boot.flash.locked=${FLASH:-unset}"
+
+UUID_OK=0
+for p in vbmeta_a vbmeta_b boot_a boot_b; do
+    case " $BYNAME " in *" $p "*) UUID_OK=$((UUID_OK + 1)) ;; esac
+done
+if [ "$UUID_OK" -ge 4 ]; then row "ab_partitions" PASS "vbmeta_a/b + boot_a/b present"
+else row "ab_partitions" FAIL "only $UUID_OK/4 A/B partitions in by-name"; fi
+
+# U-Boot marker: kernel log line (if the host captured one for this instance)
+KLOG=""
+for f in "$ROOT/cf-host/cuttlefish/instances/cvd-1/kernel.log" "$ROOT/logs/kernel.log"; do
+    [ -r "$f" ] && KLOG="$f" && break
+done
+if [ -n "$KLOG" ] && grep -q "U-Boot 2024" "$KLOG" 2>/dev/null; then
+    row "uboot" PASS "$(basename "$KLOG"): $(grep -m1 'U-Boot 2024' "$KLOG" | cut -c1-40)"
+else
+    row "uboot" FAIL "no U-Boot 2024 banner in kernel.log"
+fi
+
+# ---------- 2. crash buffer ----------
+CRASHES="$(sh_dev 'logcat -b crash -d 2>/dev/null | grep -c "FATAL EXCEPTION"')"
+case "$CRASHES" in ''|*[!0-9]*) CRASHES=0 ;; esac
+if [ "$CRASHES" -eq 0 ]; then row "fatal_exceptions" PASS "0 FATAL EXCEPTION in crash buffer"
+else row "fatal_exceptions" FAIL "$CRASHES FATAL EXCEPTION in crash buffer"; fi
+
+# ---------- 3. idle load ----------
+LOAD1="$(sh_dev 'cut -d" " -f1 /proc/loadavg')"
+LOAD_OK="$(awk -v l="${LOAD1:-9}" 'BEGIN{print (l+0 < 0.5) ? 1 : 0}')"
+if [ "$LOAD_OK" = "1" ]; then row "idle_load" PASS "loadavg1=${LOAD1} (<0.5)"
+else row "idle_load" FAIL "loadavg1=${LOAD1:-unset} (>=0.5)"; fi
+
+# ---------- 4. task count ----------
+TASKS="$(sh_dev 'ps -A 2>/dev/null | wc -l')"
+case "$TASKS" in ''|*[!0-9]*) TASKS=9999 ;; esac
+if [ "$TASKS" -lt 385 ]; then row "task_count" PASS "tasks=$TASKS (<385)"
+else row "task_count" FAIL "tasks=$TASKS (>=385)"; fi
+
+# ---------- 5. stripped bloat packages absent ----------
+PKGS="$(sh_dev 'pm list packages 2>/dev/null')"
+ABSENT=""
+for p in com.android.cts.ctsshim com.android.cts.priv.ctsshim com.android.wifi.dialog \
+         com.android.mtp com.android.devicelockcontroller com.android.rkpdapp \
+         com.android.dynsystem com.android.sharedstoragebackup \
+         com.google.android.telephony.satellite com.android.virtualization.vmlauncher; do
+    if echo "$PKGS" | grep -q "^package:$p\$"; then ABSENT="$ABSENT $p"; fi
+done
+if [ -z "$ABSENT" ]; then row "bloat_absent" PASS "10 stripped packages absent"
+else row "bloat_absent" FAIL "still present:$ABSENT"; fi
+
+# ---------- 6. essential apps present ----------
+MISSING=""
+for p in com.android.settings com.android.systemui com.android.launcher3 \
+         com.android.documentsui com.android.contacts com.android.providers.contacts \
+         com.android.providers.settings com.android.shell com.android.phone \
+         com.android.webview; do
+    echo "$PKGS" | grep -q "^package:$p\$" || MISSING="$MISSING $p"
+done
+if [ -z "$MISSING" ]; then row "essential_apps" PASS "10 essential packages present"
+else row "essential_apps" FAIL "missing:$MISSING"; fi
+
+# ---------- 7. stripped binaries absent (round-6 footprint) ----------
+BINHITS=""
+for b in incidentd profcollectd bugreport bugreportz dumpstate layertracegenerator \
+         simpleperf tcpdump; do
+    if sh_dev "test -e /system/bin/$b && echo yes" | grep -q yes; then
+        BINHITS="$BINHITS $b"
+    fi
+done
+if [ -z "$BINHITS" ]; then row "stripped_binaries" PASS "8 diagnostic binaries absent"
+else row "stripped_binaries" FAIL "still present:$BINHITS"; fi
+
+# ---------- 8. media footprint (round 6) ----------
+RONGS="$(sh_dev 'ls /product/media/audio/ringtones 2>/dev/null | wc -l')"
+case "$RONGS" in ''|*[!0-9]*) RONGS=999 ;; esac
+if [ "$RONGS" -le 3 ] && [ "$RONGS" -ge 1 ]; then row "media_trimmed" PASS "ringtones=$RONGS (<=3 kept)"
+elif [ "$RONGS" -eq 999 ]; then row "media_trimmed" FAIL "ringtones dir unreadable"
+else row "media_trimmed" FAIL "ringtones=$RONGS (expected <=3)"; fi
+
+# ---------- 9. legacy VNDK APEXes gone / statsd+BT kept ----------
+VNDK="$(sh_dev 'ls /system_ext/apex 2>/dev/null | grep -c "com.android.vndk.v3"')"
+case "$VNDK" in ''|*[!0-9]*) VNDK=9 ;; esac
+if [ "$VNDK" -eq 0 ]; then row "vndk_trimmed" PASS "no com.android.vndk.v3x.apex on /system_ext"
+else row "vndk_trimmed" FAIL "$VNDK legacy vndk APEXes still in /system_ext/apex"; fi
+
+if sh_dev 'ls /apex/com.android.os.statsd 2>/dev/null >/dev/null && echo yes' | grep -q yes; then
+    row "statsd_apex" PASS "com.android.os.statsd APEX mounted"
+else row "statsd_apex" FAIL "com.android.os.statsd APEX missing"; fi
+
+if echo "$PKGS" | grep -q '^package:com.android.bluetooth$'; then
+    row "bluetooth_kept" PASS "com.android.bluetooth present (BT HAL)"
+else row "bluetooth_kept" FAIL "com.android.bluetooth missing"; fi
+
+CODENAME="$(sh_dev 'getprop ro.build.version.codename')"
+if [ "$CODENAME" = "VanillaIceCream" ]; then
+    row "codename" PASS "ro.build.version.codename=VanillaIceCream"
+else row "codename" FAIL "ro.build.version.codename=${CODENAME:-unset}"; fi
+
+# ---------- 10. customizer test suite ----------
+if [ -d "$ROOT/customizer" ]; then
+    CUST_OUT="$(cd "$ROOT/customizer" && python3 -m unittest test_server -q 2>&1)"
+    CUST_RC=$?
+    if [ "$CUST_RC" -eq 0 ]; then
+        row "customizer_tests" PASS "customizer/test_server.py OK"
+    else
+        row "customizer_tests" FAIL "unittest rc=$CUST_RC: $(echo "$CUST_OUT" | tail -1)"
+    fi
+else
+    row "customizer_tests" FAIL "customizer dir missing at $ROOT/customizer"
+fi
+
+# ---------- summary ----------
+TOTAL=$((PASSES + FAILS))
+if [ "$JSON" -eq 1 ]; then
+    printf '{"serial":"%s","pass":%d,"fail":%d,"total":%d,"checks":[' "$SERIAL" "$PASSES" "$FAILS" "$TOTAL"
+    sep=""
+    for r in "${ROWS[@]}"; do printf '%s%s' "$sep" "$r"; sep=","; done
+    printf ']}\n'
+else
+    echo "  ---- $PASSES/$TOTAL passed, $FAILS failed ----"
+fi
+
+[ "$FAILS" -eq 0 ] || exit 1
+exit 0

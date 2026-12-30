@@ -132,3 +132,34 @@ on property:init.svc.mdnsd=running
 # Bluetooth HAL (GceEventReporter handshake) is untouched.
 on late_start
     exec - system system -- /system/bin/init_droidless_settings.sh
+
+# --- round 6: extra diagnostics/telemetry services stopped at late_start ---
+# incidentd: binder incident-report collector (binary also denylisted).
+# profcollectd/traced_relay: PGO profile collector + perfetto relay (no consumer).
+# bugreport/bugreportd: dumpstate daemons (dumpstate binary denylisted).
+on late_start
+    stop incidentd
+    stop profcollectd
+    stop traced_relay
+    stop bugreport
+    stop bugreportd
+    stop simpleperf
+
+on property:init.svc.incidentd=running
+    stop incidentd
+
+on property:init.svc.profcollectd=running
+    stop profcollectd
+
+on property:init.svc.traced_relay=running
+    stop traced_relay
+
+on property:init.svc.bugreportd=running
+    stop bugreportd
+
+# --- round 6: privacy settings re-applied once boot has completed ---
+# The late_start exec races SettingsProvider on this guest (round-5 gap); the
+# script now gates on a real read, and this trigger re-runs it after
+# boot_completed so the privacy/doze block always lands.
+on property:sys.boot_completed=1
+    exec - system system -- /system/bin/init_droidless_settings.sh

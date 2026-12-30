@@ -1,14 +1,21 @@
 #!/system/bin/sh
-# droidless round 5: Doze / App Standby / background-scan tuning.
-# Runs once at late_start (exec'd by init as system user). Waits for the
-# settings provider to be reachable, then applies the Settings.Global keys.
-# Idempotent; no daemon left behind.
+# droidless round 5+6: Doze / App Standby / background-scan / privacy tuning.
+# Runs at late_start (exec'd by init as system user). Waits until the settings
+# provider actually answers with a value, then applies the Settings.Global and
+# Settings.Secure keys. Idempotent; no daemon left behind.
+#
+# Round 6 adds the privacy hardening block: captive-portal detection off,
+# crash-upload / app-error action off, instant-apps off, backup + auto-restore
+# off, network recommendations off, adaptive battery off.
 
 LOG_TAG=init_droidless_settings
 
+# Gate on a real read, not on the command exit code: `settings get` returns
+# 0 even before the provider is up (it just prints "null").
 i=0
-while [ $i -lt 30 ]; do
-    if settings get global device_idle_constants >/dev/null 2>&1; then
+while [ $i -lt 60 ]; do
+    v=$(settings get global device_idle_constants 2>/dev/null)
+    if [ -n "$v" ] && [ "$v" != "null" ]; then
         break
     fi
     i=$((i + 1))
@@ -31,5 +38,26 @@ settings put global wifi_wakeup_enabled 0
 # Don't let apps hold the device awake indefinitely in the background.
 settings put global stay_on_while_plugged_in 0
 
-echo "$LOG_TAG: applied (settings)" > /dev/kmsg 2>/dev/null
+# --- round 6: privacy / telemetry defaults ---
+# Captive-portal detection: no lookup against connectivitycheck.gstatic.com
+# (wifi is hard-disabled on this bench; the probe is dead weight + a phone-home).
+settings put global captive_portal_mode 0
+settings put global captive_portal_detection_enabled 0
+# Android Error Reporting (crash upload) + per-app error actions off.
+settings put global send_action_app_error 0
+# Instant apps (network-pulled ephemeral apps) off.
+settings put global instant_apps_enabled 0
+# Backup transport + auto-restore + scheduled backup off (no backup backend).
+settings put global backup_enabled 0
+settings put secure backup_auto_restore 0
+settings put global backup_scheduling_enabled 0
+# Network recommendations (cloud hotspot suggestions) off.
+settings put global network_recommendations_enabled 0
+# Adaptive battery (Google app-usage model) off.
+settings put secure adaptive_battery_management_enabled 0
+# Touch exploration / display inversion a11y telemetry defaults off.
+settings put secure touch_exploration_enabled 0
+settings put secure accessibility_display_inversion_enabled 0
+
+echo "$LOG_TAG: applied (settings) after $i polls" > /dev/kmsg 2>/dev/null
 exit 0

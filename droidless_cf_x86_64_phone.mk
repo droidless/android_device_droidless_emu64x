@@ -54,7 +54,7 @@ PRODUCT_COPY_FILES := $(filter-out device/google/cuttlefish/shared/config/init.p
 # left untouched; only display id + flavor are branded.
 PRODUCT_PROPERTY_OVERRIDES += \
     ro.build.display.id=droidless-v15.0-UNOFFICIAL \
-    ro.build.version.incremental=droidless.20261229 \
+    ro.build.version.incremental=droidless.20261229.b \
     ro.build.flavor=droidless_cf_x86_64_phone-userdebug
 
 # Cuttlefish phone vendor sets default_network=9. Keep that value, and expose
@@ -111,3 +111,34 @@ PRODUCT_PROPERTY_OVERRIDES += \
 # Round 5: two more init services stopped in init.droidless.rc at late_start
 # (nfc_hal_service was restarting with no NFC hardware; mdnsd has no peers).
 # Guardrail: Bluetooth HAL (GceEventReporter) is NOT touched here.
+
+# ================= ROUND 6: PARTITION FOOTPRINT =================
+# Media: AOSP's AllAudio.mk copies 219 ogg files into product/media/audio
+# (~8.6 MB). The only three the firmware actually points at are
+# ro.config.ringtone=Ring_Synth_04.ogg, ro.config.notification_sound=pixiedust.ogg
+# and ro.config.alarm_alert=Alarm_Classic.ogg (verified live via `settings get
+# system ...` → media/internal/audio/media/... canonical=1). Keep those three
+# plus the ui/ keyclick set (24 files), drop the remaining 192 ringtones,
+# notifications and alarms from PRODUCT_COPY_FILES.
+# Round 6 marker props (diagnostics only; no release/codename overrides).
+PRODUCT_PROPERTY_OVERRIDES += \
+    ro.droidless.round=6 \
+    ro.droidless.footprint=minimal
+
+PRODUCT_PROPERTY_OVERRIDES += \
+    ro.build.version.incremental=droidless.20261229.b
+
+# Round 6: no legacy-VNDK compat APEXes. device/google/cuttlefish/shared/phone/
+# device_vendor.mk sets PRODUCT_EXTRA_VNDK_VERSIONS := 30 31 32 33 34, which
+# ships five com.android.vndk.v3x.apex bundles on /system_ext (374 MB of the
+# 334 MB-compressed image). This target boots its own vendor (ro.vndk.version=35,
+# ro.board.api_level=202504), so the 30..34 snapshots have no consumer here.
+PRODUCT_EXTRA_VNDK_VERSIONS :=
+
+_ROUND6_AUDIO_DROP := $(foreach f,$(PRODUCT_COPY_FILES),\
+    $(if $(findstring /media/audio/,$(f)),\
+        $(if $(or $(findstring /media/audio/ui/,$(f)),\
+                  $(findstring Ring_Synth_04.ogg,$(f)),\
+                  $(findstring pixiedust.ogg,$(f)),\
+                  $(findstring Alarm_Classic.ogg,$(f))),,$(f))))
+PRODUCT_COPY_FILES := $(filter-out $(_ROUND6_AUDIO_DROP),$(PRODUCT_COPY_FILES))

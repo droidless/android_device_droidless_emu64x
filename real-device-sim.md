@@ -534,3 +534,88 @@ Wakelocks: `dumpsys power` reports `mWakeLockSummary=0x0`,
   `SettingsHomepageActivity` foreground, Settings list rendered.
 Capture: `adb -s 0.0.0.0:6520 exec-out screencap -p` after
 `input keyevent KEYCODE_WAKEUP`, `input keyevent 82`, unlock swipe, HOME.
+
+## Round 6 — partition footprint + privacy hardening (December 30, 2026)
+
+### Verified outcome
+- `sys.boot_completed=1` on `droidless_cf_x86_64_phone` (Cuttlefish
+  `vsoc_x86_64`, AOSP 15 / `VanillaIceCream` pre-REL codename).
+- ADB online at `0.0.0.0:6520`; unit `droidless-cvd.service` active.
+- `system_ext.img` **171,241,472 B (164 MiB)** after the Round-6 rebuild —
+  down from the Round-5 337 MB (-51%).
+- Fresh screenshots captured 10:47 UTC:
+  `screenshots/droidless-realdevice-home.png` (launcher home, dark wallpaper,
+  Search bar, 3-button nav) and
+  `screenshots/droidless-realdevice-settings.png` (Settings list rendered).
+  Both were inspected as images, not inferred from a PNG signature.
+
+### What broke the boot and what fixed it
+The Round-6 audio trim was written as a filter inside
+`build/make/core/product_config.mk` (after product-var expansion, because
+`PRODUCT_COPY_FILES` is still `$(INHERIT_TAG)` references while the product
+makefile is parsed). The first version computed `_dq_audio_keep` and then ran
+`PRODUCT_COPY_FILES := $(filter-out $(filter-out $(_dq_audio_keep),$(PRODUCT_COPY_FILES)),$(PRODUCT_COPY_FILES))`
+— the nested `filter-out` kept only the audio entries and dropped **every other
+copy file** in the product, including `vendor/etc/init/init.cutf_cvm.rc`,
+so `on fs` / `mount_all --early` never ran and first-stage /metadata never
+formatted.
+
+Fixed to compute the drop list directly and remove only those entries:
+```make
+_dq_audio_drop := $(foreach f,$(PRODUCT_COPY_FILES),$(if $(findstring /media/audio/,$(f)),$(if $(or $(findstring /media/audio/ui/,$(f)),$(findstring Ring_Synth_04.ogg,$(f)),$(findstring pixiedust.ogg,$(f)),$(findstring Alarm_Classic.ogg,$(f))),,$(f))))
+PRODUCT_COPY_FILES := $(filter-out $(_dq_audio_drop),$(PRODUCT_COPY_FILES))
+```
+After the rebuild `out/.../vendor/etc/init/init.cutf_cvm.rc` is present again
+and the kernel log resumes the normal chain:
+`fs_mgr_mount_all ... /dev/block/vda18 is wiped and /metadata ext4 is
+formattable` → `__mount(metadata)=0: Success` → `mount_all --early` ok →
+`mount_all --late` ok.
+
+### Other Round-6 changes kept
+- `droidless_cf_x86_64_phone.mk`: Round-6 marker props (`ro.droidless.round=6`,
+  `ro.droidless.footprint=minimal`), `PRODUCT_EXTRA_VNDK_VERSIONS :=` (drops the
+  five `com.android.vndk.v3x.apex` snapshots), and the audio `PRODUCT_COPY_FILES`
+  trim keeping only the three referenced tones plus the `ui/` keyclick set.
+- `droidless_denylist.txt`: diagnostics/test binaries (`incidentd`,
+  `incident_helper`, `incident-helper-cmd`, `dumpstate`, `bugreport`,
+  `bugreportz`, `bugreport_procdump`, `profcollectd`, `profcollectctl`,
+  `layertracegenerator`, `simpleperf`, `simpleperf_app_runner`, `tcpdump`,
+  `boringssl_self_test`, `boringssl_self_test_vendor`, `cuttlefish_sensor_injection`).
+- `init.droidless.rc`: late_start stops for `incidentd`, `profcollectd`,
+  `traced_relay`, `bugreport`, `bugreportd`, `simpleperf`, plus a
+  `sys.boot_completed=1` re-run of the settings script.
+- `init_droidless_settings.sh`: privacy block — captive-portal detection off,
+  app-error action off, instant apps off, backup + auto-restore + scheduling
+  off, network recommendations off, adaptive battery off.
+- `tools/launch_droidless_cuttlefish.sh`: `HOME=$CF_HOST`, PATH/LD_LIBRARY_PATH,
+  `-blank_metadata_image_mb=64`, `-resume=true`, `-daemon=false`.
+  `-daemon=false` is required: with `-daemon=true` the systemd unit's frame of
+  reference exits and the crosvm/launcher children tie to that transient unit
+  and disappear right after boot (device seen for a few seconds, then gone).
+  With the launch held in the foreground by the unit, the guest stayed up and
+  `adb` answered.
+
+### Selftest (17/19 pass)
+`bin/droidless-selftest.sh` → 17 pass, 2 fail:
+- `task_count` PASS (371 < 385), `idle_load` PASS (0.14 < 0.5),
+  `fatal_exceptions` 0, `media_trimmed` PASS (1 ringtone), `vndk_trimmed` PASS,
+  `statsd_apex` PASS, `bluetooth_kept` PASS, `codename` PASS,
+  `customizer_tests` PASS.
+- `bloat_absent` FAIL — the still-present packages are the ones that Round 6
+  listed by **package id** in `droidless_denylist.txt` (which matches
+  `PRODUCT_PACKAGES` module names, not package ids): `com.android.cts.ctsshim`,
+  `com.android.cts.priv.ctsshim`, `com.android.wifi.dialog`,
+  `com.android.devicelockcontroller`, `com.android.rkpdapp`,
+  `com.android.dynsystem`, `com.google.android.telephony.satellite`,
+  `com.android.virtualization.vmlauncher`. Module names resolved so far:
+  `WifiDialog`, `DeviceLockController`, `rkpdapp`.
+- `stripped_binaries` FAIL — `simpleperf` still present on `/system/bin`.
+- Both are deferred to Round 7 by request; the selftest is strict by design.
+
+### Files
+- `out/aosp/target/product/vsoc_x86_64/{system.img,vendor.img,product.img,system_ext.img,super.img}`
+- `out/aosp/target/product/vsoc_x86_64/vendor/etc/init/init.cutf_cvm.rc`
+- `screenshots/droidless-realdevice-home.png`
+- `screenshots/droidless-realdevice-settings.png`
+- `repos/android_device_droidless_emu64x/tools/droidless-selftest.sh`
+- `repos/android_build/core/product_config.mk`
