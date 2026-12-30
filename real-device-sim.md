@@ -619,3 +619,165 @@ formattable` → `__mount(metadata)=0: Success` → `mount_all --early` ok →
 - `screenshots/droidless-realdevice-settings.png`
 - `repos/android_device_droidless_emu64x/tools/droidless-selftest.sh`
 - `repos/android_build/core/product_config.mk`
+
+---
+
+## Round 7 — APEX-level debloat, font trim, customizer catalog sync
+
+Host: Linux 7.0.14-19-pve, Cuttlefish `droidless_cf_x86_64_phone` (vsoc_x86_64),
+Android 15 (`VanillaIceCream`, AP3A.241105.008, userdebug, `ro.boot.slot_suffix=_a`),
+`adb` on `0.0.0.0:6520`, launched with `-data_policy=always_create -blank_data_image_mb=4096`.
+
+### What changed this round
+
+1. **`simpleperf` actually removed** (Round-6 `stripped_binaries` FAIL → PASS).
+   Root cause was not the denylist: `simpleperf` and `simpleperf_app_runner` are
+   pulled by the phony `shell_and_utilities_system` module's `required` list in
+   `system/core/shell_and_utilities/Android.bp`. Two lines deleted there
+   (build tree + `repos/android_system_core`). `ls /system/bin/simpleperf` →
+   `No such file or directory` on the live device.
+
+2. **Denylist corrected to PRODUCT_PACKAGES module names** (278 → 268 lines).
+   `com.android.wifi.dialog` → `WifiDialog`, `com.android.devicelockcontroller` →
+   `DeviceLockController`, `com.android.rkpdapp` → `rkpdapp`,
+   `com.android.dynsystem` → `DynamicSystemInstallationService`,
+   `com.android.cts.ctsshim` → `CtsShimPrebuilt`,
+   `com.android.cts.priv.ctsshim` → `CtsShimPrivPrebuilt`,
+   `com.google.android.telephony.satellite` → `CFSatelliteService`,
+   `com.android.virtualization.vmlauncher` → `VmLauncherApp`. Duplicates removed.
+
+3. **Font footprint trim** (`droidless_cf_x86_64_phone.mk`, ~44 MB target).
+   `_ROUND7_KEEP_FONTS` keeps Roboto/RobotoStatic/RobotoFlex, DroidSans(+Bold),
+   DroidSansMono, AndroidClock, NotoColorEmoji(+Flags), NotoSansCJK and the
+   font XMLs; every other `%.ttf/%.otf/%.ttc` module is filtered out of
+   `PRODUCT_PACKAGES`. Safe because `FontListParser.readFamilies(...,
+   allowNonExistingFile=false)` returns null for missing files and skips them.
+
+4. **`ro.droidless.round=7`** set at
+   `device/droidless/droidless_cf_x86_64_phone.mk:125` (in-place, replacing
+   `=6`). A first attempt appended a second `ro.droidless.round=7` and
+   `post_process_props` failed the build with
+   `error: found duplicate sysprop assignments: ro.droidless.round=6 / =7`;
+   the duplicate was removed and the build then went green.
+
+5. **APEX-level bloat patch (applied to source, NOT yet rebuilt)**.
+   `pm path` proved all six remaining "bloat" packages live inside APEXes, so a
+   `PRODUCT_PACKAGES` filter can never reach them. Patched:
+   - `packages/modules/Wifi/apex/Android.bp` — `WifiDialog` removed from `apps:`
+   - `packages/modules/DeviceLock/apex/Android.bp` — `DeviceLockController` removed
+   - `packages/modules/RemoteKeyProvisioning/apex/Android.bp` — `apps: []`
+   - `packages/modules/Virtualization/apex/Android.bp` — `VmLauncherApp` removed
+     from the `release_avf_support_custom_vm_with_paravirtualized_devices` block
+   - `build/make/target/product/updatable_apex.mk` — `com.android.apex.cts.shim.v1_prebuilt`
+     commented out (adds the shim apex from `frameworks/base/packages/CtsShim`)
+   These are the outstanding item: they need one more rebuild + relaunch to
+   clear `bloat_absent`.
+
+### Partition images (after Round-7 build)
+
+| image | bytes | MB |
+|---|---:|---:|
+| system.img | 688,357,376 | 656.5 |
+| system_ext.img | 171,212,800 | 163.3 |
+| product.img | 166,547,456 | 158.8 |
+| vendor.img | 152,993,792 | 145.9 |
+| vendor_boot.img | 67,108,864 | 64.0 |
+| boot.img | 67,108,864 | 64.0 |
+| system_other.img | 720,896 | 0.7 |
+| odm.img | 479,232 | 0.5 |
+| super.img | 7,516,197,568 | 7167.0 (8 GiB sparse) |
+
+`system_ext.img` is 163.3 MB, holding the Round-6 reduction (337 MB → 164 MB,
+-51%). No partition grew.
+
+### Selftest (18/19 pass)
+
+`bin/droidless-selftest.sh` against `0.0.0.0:6520`:
+
+```
+[PASS] boot_completed      sys.boot_completed=1
+[PASS] ab_slot             ro.boot.slot_suffix=_a
+[PASS] avb_state           verifiedbootstate=orange
+[PASS] super_dynamic       dynamic_partitions=true, super present
+[PASS] bootloader_unlocked ro.boot.flash.locked=0
+[PASS] ab_partitions       vbmeta_a/b + boot_a/b present
+[PASS] uboot               U-Boot 2024.01-g3494261ec900-ab11954557
+[PASS] fatal_exceptions    0 FATAL EXCEPTION in crash buffer
+[PASS] idle_load           loadavg1=0.05 (<0.5)
+[PASS] task_count          tasks=376 (<385)
+[FAIL] bloat_absent        com.android.cts.ctsshim com.android.cts.priv.ctsshim
+                           com.android.wifi.dialog com.android.devicelockcontroller
+                           com.android.rkpdapp com.android.virtualization.vmlauncher
+[PASS] essential_apps      10 essential packages present
+[PASS] stripped_binaries   8 diagnostic binaries absent
+[PASS] media_trimmed       ringtones=1 (<=3 kept)
+[PASS] vndk_trimmed        no com.android.vndk.v3x.apex on /system_ext
+[PASS] statsd_apex         com.android.os.statsd APEX mounted
+[PASS] bluetooth_kept      com.android.bluetooth present (BT HAL)
+[PASS] codename            ro.build.version.codename=VanillaIceCream
+[PASS] customizer_tests    customizer/test_server.py OK
+---- 18/19 passed, 1 failed ----
+```
+
+Round 6 was 17/19; `stripped_binaries` now passes and `task_count` was 371 → 376
+(limit 385). Guardrails held: Bluetooth HAL present, `com.android.os.statsd`
+APEX mounted, `VanillaIceCream` codename unchanged, `on fs` / `mount_all` /
+Cuttlefish `fstab.*` untouched, build invoked via
+`systemd-run --unit=droidless-cf-build --uid=system --gid=system`.
+
+`ro.droidless.round=7` and `ro.droidless.footprint=minimal` confirmed in
+`/vendor/build.prop` on the device (needs `adb root`; shell otherwise cannot
+read `/vendor/build.prop`).
+
+### Customizer (`/var/lib/vz/droidless/customizer`, :8090)
+
+- `server.py` feature catalog grew to 82 features (was 74). Seven new entries map
+  Round 4–7 toggles to the denylist modules:
+  `simpleperf` (`simpleperf`, `simpleperf_app_runner`),
+  `devicelock-controller` (`DeviceLockController`),
+  `remote-key-provisioning` (`rkpdapp`),
+  `wifi-dialog` (`WifiDialog`),
+  `dynamic-system` (`DynamicSystemInstallationService`),
+  `cts-shim` (`CtsShimPrebuilt`, `CtsShimPrivPrebuilt`),
+  `telemetry-hardening` (prop `persist.traced.enable`, group
+  `PRODUCT_PROPERTY_OVERRIDES`).
+- `_feat()` gained `prop_on` / `prop_off` (default `true`/`false`) so a clamped
+  prop can round-trip as `0`/`1`; `telemetry-hardening` uses `prop_on="0"`,
+  `prop_off="1"`.
+- `_prop_values()` now parses `1`/`0` in addition to `true`/`false`.
+- `_render_props()` writes the feature's own on/off strings instead of
+  hardcoded booleans.
+- Catalog reads and applies against `device/droidless/droidless_denylist.txt`
+  using the corrected module names.
+- `python3 customizer/test_server.py` → 9 tests OK. Service restarted
+  (`droidless-customizer.service`), `HTTP 200` on `http://127.0.0.1:8090/`,
+  `/api/health` → `{"ok": true, "features": 82}`.
+
+### Screenshots
+
+- `screenshots/droidless-realdevice-home.png` (680,133 B) — unlocked launcher,
+  then 2:05, dark wallpaper, three-button nav.
+- `screenshots/droidless-realdevice-settings.png` (91,205 B) — Settings main
+  menu in dark theme (Network & internet, Connected devices, Apps,
+  Notifications, Sound & vibration, Display, Wallpaper).
+
+### Files
+
+- `out/aosp/target/product/vsoc_x86_64/{system.img,system_ext.img,product.img,vendor.img,super.img}`
+- `src/aosp/device/droidless/droidless_cf_x86_64_phone.mk`
+- `src/aosp/device/droidless/droidless_denylist.txt`
+- `src/aosp/system/core/shell_and_utilities/Android.bp`
+- `src/aosp/packages/modules/{Wifi,DeviceLock,RemoteKeyProvisioning,Virtualization}/apex/Android.bp`
+- `src/aosp/build/make/target/product/updatable_apex.mk`
+- `repos/android_device_droidless_emu64x/{droidless_denylist.txt,droidless_cf_x86_64_phone.mk,tools/launch_droidless_cuttlefish.sh}`
+- `repos/android_system_core/shell_and_utilities/Android.bp`
+- `customizer/{server.py,index.html,test_server.py}`
+- `screenshots/droidless-realdevice-{home,settings}.png`
+
+### Carried forward to Round 8
+
+- Rebuild with the five APEX patches above so `bloat_absent` clears
+  (all six packages are inside `com.android.wifi`, `com.android.devicelock`,
+  `com.android.rkpd`, `com.android.virt`, `com.android.apex.cts.shim`).
+- `webview.apk` (217 MB in `product/app`) and `com.android.virt.apex` (81 MB)
+  are the next footprint targets after that.

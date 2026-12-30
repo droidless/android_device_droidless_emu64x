@@ -32,7 +32,8 @@ exec "$CF_HOST/bin/launch_cvd" \
   -enable_kernel_log=true \
   -daemon=false \
   -report_anonymous_usage_stats=n \
-  -resume=true \
+  -data_policy=always_create \
+  -blank_data_image_mb=4096 \
   -enable_wifi=false \
   -vhost_net=false \
   -enable_sandbox=false

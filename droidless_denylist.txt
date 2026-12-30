@@ -222,34 +222,31 @@ android.hardware.neuralnetworks-service-sample-all
 android.hardware.neuralnetworks-service-sample-limited
 android.hardware.neuralnetworks-service-shim-sample
 # Cuttlefish test/CTS shims with no CTS runner on this bench
-com.android.cts.ctsshim
-com.android.cts.priv.ctsshim
+CtsShimPrebuilt
+CtsShimPrivPrebuilt
 # PIN/iPIN "notes" role overlay — no Notes app ships
 com.android.role.notes.enabled
-NotesRoleEnabledOverlay
 # Cuttlefish RF/telephony satellite app (phone module required, satellite app
 # optional and starts a process at boot)
-com.google.android.telephony.satellite
+CFSatelliteService
 # Media MTP daemon + its USB plumbing (no host USB on this bench)
 com.android.mtp
 # Cuttlefish wifi dialog (wifi is hard-disabled in launch: -enable_wifi=false)
-com.android.wifi.dialog
+WifiDialog
 # Device lock controller (no carrier lock / no DPC)
-com.android.devicelockcontroller
+DeviceLockController
 # Virtualization launcher payload (no microdroid VM use case)
-com.android.virtualization.vmlauncher
 com.android.microdroid.empty_payload
 # Remote key provisioning app (no key provisioning server)
-com.android.rkpdapp
+rkpdapp
 # Dynamic system installation service (no OTA)
-com.android.dynsystem
+DynamicSystemInstallationService
 # Shared storage backup (no backup transport)
 com.android.sharedstoragebackup
 # Wallpaper/theme chooser bits already covered by AOSP app removal; keep the
 # managed provisioning/safety-center resource packages (framework refs).
 # --- round 5: power/boot optimization removals ---
 MtpService
-DeviceLockController
 SharedStorageBackup
 
 # --- round 6: partition footprint — diagnostics, test binaries, unused tools ---

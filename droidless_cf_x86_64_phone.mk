@@ -122,7 +122,7 @@ PRODUCT_PROPERTY_OVERRIDES += \
 # notifications and alarms from PRODUCT_COPY_FILES.
 # Round 6 marker props (diagnostics only; no release/codename overrides).
 PRODUCT_PROPERTY_OVERRIDES += \
-    ro.droidless.round=6 \
+    ro.droidless.round=7 \
     ro.droidless.footprint=minimal
 
 PRODUCT_PROPERTY_OVERRIDES += \
@@ -142,3 +142,20 @@ _ROUND6_AUDIO_DROP := $(foreach f,$(PRODUCT_COPY_FILES),\
                   $(findstring pixiedust.ogg,$(f)),\
                   $(findstring Alarm_Classic.ogg,$(f))),,$(f))))
 PRODUCT_COPY_FILES := $(filter-out $(_ROUND6_AUDIO_DROP),$(PRODUCT_COPY_FILES))
+
+# ================= ROUND 7: FONT-FOOTPRINT TRIM =================
+# handheld_system inherits external/noto-fonts/fonts.mk (~208 font modules,
+# 86 MB in /system/fonts). The framework's FontListParser silently filters
+# non-existing font files (allowNonExistingFile=false, parse returns null for
+# missing), so dropping unreferenced script families is safe: keep what
+# fonts.xml/font_fallback.xml name for en-US + emoji + CJK + the default
+# Roboto/Droid fallbacks, drop the rest.
+_ROUND7_KEEP_FONTS := AndroidClock.ttf DroidSans.ttf DroidSans-Bold.ttf DroidSansMono.ttf \
+    Roboto-Regular.ttf RobotoStatic-Regular.ttf RobotoFlex-Regular.ttf \
+    NotoColorEmoji.ttf NotoColorEmojiFlags.ttf NotoSansCJK-Regular.ttc \
+    font_fallback.xml fonts.xml font_fallback_cjkvf.xml fonts_cjkvf.xml
+_ROUND7_FONT_DROP := $(foreach f,$(PRODUCT_PACKAGES),\
+    $(if $(filter %.ttf %.otf %.ttc,$(f)),\
+        $(if $(filter-out $(_ROUND7_KEEP_FONTS),$(notdir $(f))),$(f))))
+PRODUCT_PACKAGES := $(filter-out $(_ROUND7_FONT_DROP),$(PRODUCT_PACKAGES))
+
