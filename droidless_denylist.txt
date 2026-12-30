@@ -276,3 +276,13 @@ cuttlefish_sensor_injection
 # the keyclick UI set; the rest of AllAudio.mk's 102 ringtones + 75
 # notifications + 12 alarms are stripped from PRODUCT_COPY_FILES in the
 # product makefile below, not here (they are copy targets, not modules).
+
+# --- round 11: standalone diagnostics and AIDL test servers ---
+# Keep tombstoned, the binder runtime and the networking stack.
+iperf3
+schedtest
+trace_redactor
+strace
+tombstone_producer
+aidl_lazy_test_server
+aidl_lazy_cb_test_server

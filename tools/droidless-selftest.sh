@@ -198,7 +198,40 @@ if [ "$CODENAME" = "VanillaIceCream" ]; then
     row "codename" PASS "ro.build.version.codename=VanillaIceCream"
 else row "codename" FAIL "ro.build.version.codename=${CODENAME:-unset}"; fi
 
-# ---------- 10. customizer test suite ----------
+# ---------- 10. round 11: round marker, boot settings, kernel audit ----------
+ROUND="$(sh_dev 'getprop ro.droidless.round')"
+case "$ROUND" in
+    ''|*[!0-9]*) row "round_marker" FAIL "ro.droidless.round=${ROUND:-unset} (non-numeric)" ;;
+    *) if [ "$ROUND" -ge 11 ]; then row "round_marker" PASS "ro.droidless.round=$ROUND (>=11)"
+       else row "round_marker" FAIL "ro.droidless.round=$ROUND (<11)"; fi ;;
+esac
+
+WIFI_SCAN="$(sh_dev 'settings get global wifi_scan_always_enabled')"
+CAPTIVE="$(sh_dev 'settings get global captive_portal_mode')"
+if [ "$WIFI_SCAN" = "0" ] && [ "$CAPTIVE" = "0" ]; then
+    row "auto_settings" PASS "wifi_scan_always_enabled=0 captive_portal_mode=0"
+else
+    row "auto_settings" FAIL "wifi_scan_always_enabled=${WIFI_SCAN:-unset} captive_portal_mode=${CAPTIVE:-unset}"
+fi
+
+# Kernel buffers can roll over; use the full host capture when available.
+SELINUX_ALLOW=""
+if [ -n "$KLOG" ] && [ -r "$KLOG" ]; then
+    SELINUX_DENY="$(grep -c 'SELinux permission check failed' "$KLOG" 2>/dev/null || true)"
+    SELINUX_SRC="$(basename "$KLOG")"
+else
+    SELINUX_DENY="$(sh_dev 'su 0 dmesg 2>/dev/null | grep -c "SELinux permission check failed"' || true)"
+    SELINUX_SRC="guest dmesg"
+    SELINUX_ALLOW="no host kernel log; guest ring may omit early boot"
+fi
+case "$SELINUX_DENY" in
+    ''|*[!0-9]*) row "selinux_boot_audit" FAIL "$SELINUX_SRC: unreadable SELinux denial count" ;;
+    0) if [ -n "$SELINUX_ALLOW" ]; then row "selinux_boot_audit" FAIL "$SELINUX_ALLOW"
+       else row "selinux_boot_audit" PASS "$SELINUX_SRC: 0 SELinux permission check failed"; fi ;;
+    *) row "selinux_boot_audit" FAIL "$SELINUX_SRC: $SELINUX_DENY SELinux permission check failed" ;;
+esac
+
+# ---------- 11. customizer test suite ----------
 if [ -d "$ROOT/customizer" ]; then
     CUST_OUT="$(cd "$ROOT/customizer" && python3 -m unittest test_server -q 2>&1)"
     CUST_RC=$?

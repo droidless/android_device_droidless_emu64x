@@ -1137,3 +1137,70 @@ Fresh unlocked screenshots: `screenshots/droidless-realdevice-home.png` and `scr
 ### Round-11 handoff
 
 Re-check idle CPU/RSS after the fresh-data boot settles; investigate only safe, measured consumers. Preserve Bluetooth HAL/PBAP ContactsProvider, statsd APEX boot jars, and the Cuttlefish first-stage mount chain.
+
+
+## Round 11
+
+Round 11 footprint trimming and boot-hardening verification on the corrected fresh Cuttlefish image.
+
+### Changes
+
+- Raised `ro.droidless.round` from 10 to 11.
+- Trimmed seven standalone test and diagnostic binaries: `iperf3`, `schedtest`, `trace_redactor`, `strace`, `tombstone_producer`, `aidl_lazy_test_server`, and `aidl_lazy_cb_test_server`.
+- Added a Round 11 customizer feature and regression test for those seven utilities.
+- Corrected the UWB init rule to stop the real `vendor.uwb_hal` service at late start and whenever init starts it again.
+- Added regression checks for the round marker, boot-applied automatic settings, and zero SELinux permission-check failures.
+
+### Build and boot
+
+- The corrected RC was first checked with the host init verifier: `HOST_INIT_VERIFIER=0`.
+- Rebuilt with `systemd-run --unit=droidless-cf-build --uid=system --gid=system`; `logs/build-cuttlefish.exit`: `BUILD_EXIT=0`.
+- Relaunched the fresh image as `system:system` with supplementary groups `kvm cvdnetwork`.
+- Fresh image boot ID: `495bfcd9-75c2-43d4-8f14-7f3c73b465d1`. `sys.boot_completed=1`; `ro.droidless.round=11`; `ro.build.version.codename=VanillaIceCream`; release value left as tree value `14`.
+- Guest `/product/etc/init/init.droidless.rc` SHA-256 matches both source copies: `3a3c1452cdd6ffda568fab51cbe8e2ece7e2256daf7adb774f4ce27b7bc6b05c`.
+- `vendor.uwb_hal` is `stopped` after boot; no UWB process is running. Boot-to-screen sample in the settled audit is `13009 ms`.
+- Crash buffer: `0` `FATAL EXCEPTION`; kernel audit: `0` `SELinux permission check failed`.
+
+### Self-test
+
+`bin/droidless-selftest.sh --serial 0.0.0.0:6520` passed **22/22** with exit code 0 after the corrected image settled. Clickable text excerpt:
+
+```text
+droidless-selftest: serial=0.0.0.0:6520
+  [PASS] boot_completed                     sys.boot_completed=1
+  [PASS] ab_slot                            ro.boot.slot_suffix=_a
+  [PASS] avb_state                          verifiedbootstate=orange
+  [PASS] super_dynamic                      dynamic_partitions=true, super present
+  [PASS] bootloader_unlocked                ro.boot.flash.locked=0
+  [PASS] ab_partitions                      vbmeta_a/b + boot_a/b present
+  [PASS] uboot                              U-Boot 2024.01-g3494261ec900-ab11954557
+  [PASS] fatal_exceptions                   0 FATAL EXCEPTION in crash buffer
+  [PASS] idle_load                          loadavg1=0.18 (<0.5)
+  [PASS] task_count                         tasks=376 (<385)
+  [PASS] bloat_absent                       10 stripped packages absent
+  [PASS] essential_apps                     10 essential packages present
+  [PASS] stripped_binaries                  8 diagnostic binaries absent
+  [PASS] media_trimmed                      ringtones=1 (<=3 kept)
+  [PASS] vndk_trimmed                       no com.android.vndk.v3x.apex on /system_ext
+  [PASS] statsd_apex                        com.android.os.statsd APEX mounted
+  [PASS] bluetooth_kept                     com.android.bluetooth present (BT HAL)
+  [PASS] codename                           ro.build.version.codename=VanillaIceCream
+  [PASS] round_marker                       ro.droidless.round=11 (>=11)
+  [PASS] auto_settings                      wifi_scan_always_enabled=0 captive_portal_mode=0
+  [PASS] selinux_boot_audit                 kernel.log: 0 SELinux permission check failed
+  [PASS] customizer_tests                   customizer/test_server.py OK
+  ---- 22/22 passed, 0 failed ----
+```
+
+The earlier post-boot sample failed `task_count` transiently; after settling the unchanged `tasks < 385` check passed. No threshold was altered.
+
+### Customizer and screenshots
+
+- Customizer catalog adds `cf-test-utilities`; `python3 -B test_server.py -q` passes **13** tests.
+- `/api/health` reports `{"ok":true,"features":88}`.
+- Fresh UI evidence: `screenshots/droidless-realdevice-home-round11.png` and `screenshots/droidless-realdevice-settings-round11.png`; both are 720×1280 rendered screens with no crash or blank dialog.
+
+### Guardrails held
+
+- Bluetooth HAL, ContactsProvider PBAP provider, `com.android.os.statsd` APEX boot-jar membership, Cuttlefish `on fs` / `mount_all` / `vendor/etc/fstab.*`, and `webview.apk` were retained.
+- The required `ro.build.version.release` / `ro.build.version.codename` edit was not made.

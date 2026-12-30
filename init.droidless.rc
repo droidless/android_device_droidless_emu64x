@@ -31,7 +31,8 @@ on late_start
     stop android.hardware.power-service.example
     # Round 4: extra sample/dev HALs + daemons with no hardware behind them
     stop android.hardware.ir-service.example
-    stop android.hardware.uwb-service
+    # UWB is disabled on this guest; stop the actual vendor HAL service.
+    stop vendor.uwb_hal
     stop android.hardware.contexthub-service.example
     stop android.hardware.cas-service.example
     stop android.hardware.authsecret-service.example
@@ -86,6 +87,9 @@ on property:init.svc.seriallogging=running
 
 on property:init.svc.wificond=running
     stop wificond
+
+on property:init.svc.vendor.uwb_hal=running
+    stop vendor.uwb_hal
 
 on property:init.svc.nlinterceptor=running
     stop nlinterceptor
