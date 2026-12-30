@@ -1083,3 +1083,34 @@ debug.hwui.renderer=[skiaglthreaded]
   with `seclabel`.
 - `task_count` sits at 383-384 against the 385 limit — the selftest threshold should be
   re-baselined before the next trim round or a small cut made (kworker count).
+
+## Round 10
+
+Round 10 boot-hardening verification on a fresh `-data_policy=always_create` Cuttlefish guest.
+
+### Changes
+
+- Replaced the failing init `exec` with a disabled, oneshot `droidless_settings` service running `/system/bin/sh /system/bin/init_droidless_settings.sh` in the existing `shell` domain, started at `sys.boot_completed=1`.
+- Moved the remaining Droidless system-owned property overrides from `PRODUCT_PROPERTY_OVERRIDES` (`/vendor/build.prop`) to `PRODUCT_PRODUCT_PROPERTIES` (`/product/etc/build.prop`); `ro.build.version.release` and `ro.build.version.codename` remain untouched.
+- Bumped `ro.droidless.round` from 9 to 10. Bluetooth HAL, ContactsProvider, statsd APEX boot-jar membership, and Cuttlefish `on fs`/`mount_all`/fstab paths were retained.
+
+### Verification
+
+- Build command used the required `systemd-run --unit=droidless-cf-build --uid=system --gid=system`; `logs/build-cuttlefish.exit`: `BUILD_EXIT=0`.
+- Fresh boot: `sys.boot_completed=1`; `getprop ro.droidless.round` = `10`; `ro.build.version.release` = `14`, codename = `VanillaIceCream` (the pre-REL tree values were not overridden).
+- Automatic settings service: kernel log shows `droidless_settings` started and exited status 0; no manual script invocation was used. Verified `device_idle_constants` is populated with the Round-5/6 tuning, `wifi_scan_always_enabled=0`, `captive_portal_mode=0`, and `adaptive_battery_management_enabled=0`.
+- Residual init property SELinux errors: before **24**, after **0** (`grep -c 'SELinux permission check failed'` in fresh `kernel.log`). Init script transition errors: **0**.
+- Crash buffer: **0** `FATAL EXCEPTION`.
+- Selftest: **19/19 PASS** (full output captured in the command log).
+
+### WebView / customizer
+
+`/product/app/webview/webview.apk` remains installed (~217 MB consumer retained) and `dumpsys webviewupdate` reports `com.android.webview` version `124.0.6367.219`, two relros started/finished, preferred and valid. No trim was applied. Customizer `server.py`, `index.html`, and `test_server.py` remain synchronized; `python3 test_server.py` passes all 11 tests; service restarted and `/api/health` returns `{"ok":true,"features":87}`. Python `__pycache__` is excluded from version control.
+
+### Screenshots
+
+Fresh unlocked screenshots: `screenshots/droidless-realdevice-home.png` and `screenshots/droidless-realdevice-settings.png`.
+
+### Round-11 handoff
+
+Re-check idle CPU/RSS after the fresh-data boot settles; investigate only safe, measured consumers. Preserve Bluetooth HAL/PBAP ContactsProvider, statsd APEX boot jars, and the Cuttlefish first-stage mount chain.

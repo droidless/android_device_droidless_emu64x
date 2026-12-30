@@ -15,8 +15,10 @@ PRODUCT_SYSTEM_PROPERTIES += \
     ro.droidless.telemetry=0 \
     ro.droidless.analytics=0
 
-# Overrides (base product already defines some of these; overrides win)
-PRODUCT_PROPERTY_OVERRIDES += \
+# Product-namespace overrides: all Droidless-owned keys land in
+# /product/etc/build.prop, which init parses under the product context.
+# This avoids the vendor/build.prop SELinux property namespace check.
+PRODUCT_PRODUCT_PROPERTIES += \
     ro.product.brand=droidless \
     ro.product.name=droidless \
     ro.product.device=droidless \
@@ -64,4 +66,3 @@ PRODUCT_PACKAGES += \
 
 # Overlay for stripping unused system APIs / features
 DEVICE_PACKAGE_OVERLAYS += device/droidless/overlay
-

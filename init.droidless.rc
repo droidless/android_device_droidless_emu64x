@@ -125,14 +125,6 @@ on property:init.svc.nfc_hal_service=running
 
 on property:init.svc.mdnsd=running
     stop mdnsd
-# --- round 5: Doze / App Standby / background scan tuning ---
-# DeviceIdleController reads device_idle_constants from Settings.Global.
-# init has no `settings` builtin, so run a small script (shipped as
-# /system/bin/init_droidless_settings.sh) as the system user at late_start.
-# Bluetooth HAL (GceEventReporter handshake) is untouched.
-on late_start
-    exec - system system -- /system/bin/init_droidless_settings.sh
-
 # --- round 6: extra diagnostics/telemetry services stopped at late_start ---
 # incidentd: binder incident-report collector (binary also denylisted).
 # profcollectd/traced_relay: PGO profile collector + perfetto relay (no consumer).
@@ -157,12 +149,17 @@ on property:init.svc.traced_relay=running
 on property:init.svc.bugreportd=running
     stop bugreportd
 
-# --- round 6: privacy settings re-applied once boot has completed ---
-# The late_start exec races SettingsProvider on this guest (round-5 gap); the
-# script now gates on a real read, and this trigger re-runs it after
-# boot_completed so the privacy/doze block always lands.
+# Round 10: use the platform shell_exec transition; read the immutable
+# script as data. No early start or blocking exec on the init queue.
+service droidless_settings /system/bin/sh /system/bin/init_droidless_settings.sh
+    disabled
+    oneshot
+    user shell
+    group shell
+    seclabel u:r:shell:s0
+
 on property:sys.boot_completed=1
-    exec - system system -- /system/bin/init_droidless_settings.sh
+    start droidless_settings
 
 # --- round 8: zRAM / I/O / SELinux-noise runtime hardening ---
 # zRAM is the guest's swap backing (2.2 GB on the 3 GB crosvm guest). Tune the

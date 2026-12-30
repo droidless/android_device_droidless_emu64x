@@ -54,7 +54,8 @@ PRODUCT_COPY_FILES := $(filter-out device/google/cuttlefish/shared/config/init.p
 # /data/system/environ/classpath is never written, BOOTCLASSPATH stays empty
 # and zygote dies at boot. The tree's VanillaIceCream (pre-REL) codename is
 # left untouched; only display id + flavor are branded.
-PRODUCT_PROPERTY_OVERRIDES += \
+# Brand keys belong in the product namespace (same init SELinux context).
+PRODUCT_PRODUCT_PROPERTIES += \
     ro.build.display.id=droidless-v15.0-UNOFFICIAL \
     ro.build.version.incremental=droidless.20261230.a \
     ro.build.flavor=droidless_cf_x86_64_phone-userdebug
@@ -91,7 +92,7 @@ PRODUCT_SYSTEM_PROPERTIES += ro.droidless.target=droidless_cf_x86_64_phone
 # empty in rounds 6-8 even though the file carried the line.
 PRODUCT_PRODUCT_PROPERTIES += \
     ro.droidless.sim=real_device \
-    ro.droidless.round=9 \
+    ro.droidless.round=10 \
     ro.droidless.footprint=minimal \
     ro.droidless.power.round=5 \
     ro.droidless.doze.tuned=1
@@ -169,4 +170,3 @@ _ROUND7_FONT_DROP := $(foreach f,$(PRODUCT_PACKAGES),\
     $(if $(filter %.ttf %.otf %.ttc,$(f)),\
         $(if $(filter-out $(_ROUND7_KEEP_FONTS),$(notdir $(f))),$(f))))
 PRODUCT_PACKAGES := $(filter-out $(_ROUND7_FONT_DROP),$(PRODUCT_PACKAGES))
-

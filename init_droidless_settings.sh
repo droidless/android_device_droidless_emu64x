@@ -1,26 +1,8 @@
 #!/system/bin/sh
-# droidless round 5+6: Doze / App Standby / background-scan / privacy tuning.
-# Runs at late_start (exec'd by init as system user). Waits until the settings
-# provider actually answers with a value, then applies the Settings.Global and
-# Settings.Secure keys. Idempotent; no daemon left behind.
-#
-# Round 6 adds the privacy hardening block: captive-portal detection off,
-# crash-upload / app-error action off, instant-apps off, backup + auto-restore
-# off, network recommendations off, adaptive battery off.
-
-LOG_TAG=init_droidless_settings
-
-# Gate on a real read, not on the command exit code: `settings get` returns
-# 0 even before the provider is up (it just prints "null").
-i=0
-while [ $i -lt 60 ]; do
-    v=$(settings get global device_idle_constants 2>/dev/null)
-    if [ -n "$v" ] && [ "$v" != "null" ]; then
-        break
-    fi
-    i=$((i + 1))
-    sleep 1
-done
+# Boot completed implies SettingsProvider is ready. device_idle_constants
+# is normally null on fresh userdata, so never poll it for readiness.
+set -e
+trap 'log -t init_droidless_settings -p e "settings failed"' ERR
 
 # DeviceIdleController constants (Settings.Global.device_idle_constants):
 # shorten light-idle warm-up and enter deep doze sooner on this idle guest.
@@ -76,5 +58,4 @@ settings put global animator_duration_scale 0.5
 settings put global transition_animation_scale 0.5
 settings put global window_animation_scale 0.5
 
-echo "$LOG_TAG: applied (settings) after $i polls" > /dev/kmsg 2>/dev/null
-exit 0
+log -t init_droidless_settings 'applied boot defaults'
