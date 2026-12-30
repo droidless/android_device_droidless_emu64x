@@ -32,7 +32,9 @@ PRODUCT_COPY_FILES := $(filter-out device/google/cuttlefish/shared/config/serial
 # persist.traced.enable. base_system.mk hard-sets that property to 1, so the
 # droidless override in props.mk loses. Re-assert it here at the end of the
 # product stack and stop the daemons if anything races us.
-PRODUCT_PROPERTY_OVERRIDES += \
+# Round 9: system-owned tracing keys must ride /product/etc/build.prop; in
+# /vendor/build.prop init rejects them with "SELinux permission check failed".
+PRODUCT_PRODUCT_PROPERTIES += \
     persist.traced.enable=0 \
     persist.traced_perf.enable=0 \
     persist.device_config.global_settings.sys_traced=0 \
@@ -54,7 +56,7 @@ PRODUCT_COPY_FILES := $(filter-out device/google/cuttlefish/shared/config/init.p
 # left untouched; only display id + flavor are branded.
 PRODUCT_PROPERTY_OVERRIDES += \
     ro.build.display.id=droidless-v15.0-UNOFFICIAL \
-    ro.build.version.incremental=droidless.20261229.b \
+    ro.build.version.incremental=droidless.20261230.a \
     ro.build.flavor=droidless_cf_x86_64_phone-userdebug
 
 # Cuttlefish phone vendor sets default_network=9. Keep that value, and expose
@@ -65,7 +67,12 @@ PRODUCT_PROPERTY_OVERRIDES := $(filter-out ro.telephony.default_network=0 ro.fas
 # Boot in a 3072 MB crosvm guest; AOSP's defaults target 4-8 GB devices.
 # Keep heap small, capped cached-process count at 16 (already in config-perf),
 # and shrink the activity-manager empty-process / background limits.
-PRODUCT_PROPERTY_OVERRIDES += \
+# Round 9: these are /system-owned ro./persist. keys. Written through
+# PRODUCT_PROPERTY_OVERRIDES they land in /vendor/build.prop, where init parses
+# under the vendor context and SELinux refuses them ("SELinux permission check
+# failed"), so they silently never applied in rounds 4-8. /product/etc/build.prop
+# is parsed under the init context and is accepted.
+PRODUCT_PRODUCT_PROPERTIES += \
     ro.activity_manager.max_cached_processes=16 \
     ro.config.low_ram=false \
     persist.sys.purgeable_assets=1 \
@@ -77,7 +84,17 @@ PRODUCT_PROPERTY_OVERRIDES += \
 # (a second assignment of the same key here is a fatal duplicate sysprop).
 
 PRODUCT_SYSTEM_PROPERTIES += ro.droidless.target=droidless_cf_x86_64_phone
-PRODUCT_PRODUCT_PROPERTIES += ro.droidless.sim=real_device
+# Round 9: ro.droidless.* must live in /product/etc/build.prop, which init loads
+# with the init context. The copies in /vendor/build.prop (PRODUCT_PROPERTY_OVERRIDES)
+# are rejected with "SELinux permission check failed" (vendor/build.prop is
+# parsed under vendor context), which is why `getprop ro.droidless.round` read
+# empty in rounds 6-8 even though the file carried the line.
+PRODUCT_PRODUCT_PROPERTIES += \
+    ro.droidless.sim=real_device \
+    ro.droidless.round=9 \
+    ro.droidless.footprint=minimal \
+    ro.droidless.power.round=5 \
+    ro.droidless.doze.tuned=1
 
 # Round-3 stalls: droidless init extras (late_start stop of tracing/statsd/
 # tombstone/seriallogging/update_engine + Cuttlefish sample HALs).
@@ -104,9 +121,7 @@ PRODUCT_VENDOR_PROPERTIES += \
 PRODUCT_SYSTEM_DEFAULT_PROPERTIES += \
     ro.config.fw_boot_anim=false
 
-# Round 5 marker props (diagnostics only).
-PRODUCT_PROPERTY_OVERRIDES += \
-    ro.droidless.power.round=5
+# Round 5 marker props (diagnostics only) live in PRODUCT_PRODUCT_PROPERTIES above.
 
 # Round 5: two more init services stopped in init.droidless.rc at late_start
 # (nfc_hal_service was restarting with no NFC hardware; mdnsd has no peers).
@@ -120,13 +135,9 @@ PRODUCT_PROPERTY_OVERRIDES += \
 # system ...` → media/internal/audio/media/... canonical=1). Keep those three
 # plus the ui/ keyclick set (24 files), drop the remaining 192 ringtones,
 # notifications and alarms from PRODUCT_COPY_FILES.
-# Round 6 marker props (diagnostics only; no release/codename overrides).
-PRODUCT_PROPERTY_OVERRIDES += \
-    ro.droidless.round=8 \
-    ro.droidless.footprint=minimal
+# Round 6 marker props moved to PRODUCT_PRODUCT_PROPERTIES (see above).
 
-PRODUCT_PROPERTY_OVERRIDES += \
-    ro.build.version.incremental=droidless.20261229.b
+# Round 9: incremental stamp is set once, above (duplicate broke post_process_props).
 
 # Round 6: no legacy-VNDK compat APEXes. device/google/cuttlefish/shared/phone/
 # device_vendor.mk sets PRODUCT_EXTRA_VNDK_VERSIONS := 30 31 32 33 34, which

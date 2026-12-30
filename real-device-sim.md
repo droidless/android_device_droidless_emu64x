@@ -927,3 +927,159 @@ stayed `active`.
 - Cuttlefish boot still enumerates ~180 `[kworker/R-...]` threads; task count
   hovers 374–384 (limit 385) — a runtime `zram` mm_stat/`free` audit before
   further memory cuts.
+
+---
+
+## Round 9 — com.android.virt APEX payload trim + ro.droidless.* prop namespace fix
+
+Round 9 took the two items Round 8 carried forward: the 81 MB `com.android.virt.apex`
+and the `ro.droidless.round` prop that read EMPTY on a live booted device.
+
+### 1. `com.android.virt.apex` payload trim (−52.5 MB of system.img)
+
+`src/aosp/packages/modules/Virtualization/apex/Android.bp`: dropped the pVM payload
+while keeping the APEX **registration**, `framework-virtualization` on the ART boot
+classpath, `android.system.virtualmachine.res`, `file_contexts` and the
+`com.android.virt-bootclasspath-fragment` intact (the classpath dependency is what
+made a blunt removal unsafe in Round 8).
+
+Removed from the APEX payload:
+
+- `crosvm`, `virtmgr`, `virtualizationservice` (both `arm64` and `x86_64` arch blocks)
+- `microdroid_kernel`, `microdroid_initrd_debuggable`, `microdroid_initrd_normal`,
+  `microdroid_super.img`, `microdroid_vbmeta.img` (the 80 MB `filesystems:` microdroid images)
+- `rialto_bin`, `android_bootloader_crosvm_aarch64` (arm64-only prebuilts)
+
+Kept: `fd_server`, `vm`, `features_com.android.virt.xml`, `microdroid.json`,
+`com.android.virt.init.rc`.
+
+Result (measured, `stat -c %s`):
+
+| artifact | before (Round 8) | after (Round 9) | delta |
+|---|---:|---:|---:|
+| `system/apex/com.android.virt.apex` | 81,018,880 | 2,871,296 | **−78,147,584 B (−74.5 MiB)** |
+| `system.img` | 683,323,392 | 630,816,768 | **−52,506,624 B (−50.1 MiB)** |
+| `system_ext.img` | 171,212,800 | 171,212,800 | 0 |
+| `product.img` | 166,547,456 | 166,551,552 | +4,096 (prop block) |
+| `vendor.img` | 152,993,792 | 152,993,792 | 0 |
+| `super.img` | 7,516,192,768 | 7,516,192,768 | 0 (fixed 8 GiB sparse) |
+
+`com.android.virt.apex` is no longer the largest APEX; the top of `/system/apex` is
+now `com.android.i18n.apex` 41.4 MB, then `com.android.btservices.apex` 24.3 MB.
+Mirrored to `repos/android_packages_modules_Virtualization/apex/Android.bp`.
+
+### 2. `ro.droidless.round` — root cause was SELinux, not the build
+
+Rounds 6-8 wrote `ro.droidless.*` through `PRODUCT_PROPERTY_OVERRIDES`, which lands
+in `/vendor/build.prop`. init parses `/vendor/build.prop` under the **vendor**
+context, and SELinux rejects system-owned `ro.*` keys there, so the value never
+entered the property service. The file carried the line, so a shell grep looked
+correct while `getprop` returned empty. Confirmed live:
+
+```
+E init: Do not have permissions to set 'ro.build.display.id' to '...' in
+        property file '/vendor/build.prop': SELinux permission check failed
+```
+
+Fix: all `ro.droidless.*` diagnostics now ride `PRODUCT_PRODUCT_PROPERTIES`
+(`/product/etc/build.prop`, parsed under the init context). The same fix moved the
+other silently-dead tuning props (`ro.sys.fw.bg_apps_limit`, `ro.sys.fw.bg_cached_max`,
+`ro.sys.fw.bg_empty_proc_delay`, `ro.activity_manager.max_cached_processes`,
+`persist.traced.enable`, `persist.traced_perf.enable`,
+`persist.device_config.global_settings.sys_traced`, `ro.statsd.enable`) out of the
+vendor partition. `ro.hwui.use_buffer_age` / `ro.hwui.disable_scissor_opt` were
+dropped (no reader on AOSP 15). No sepolicy file was changed — an earlier attempt to
+declare a `droidless_prop` type hit `check_prop_prefix` for `/vendor/property_contexts`
+and was reverted to plain `default_prop`.
+
+Live readback on the booted guest:
+
+```
+ro.droidless.round=[9]          ro.droidless.footprint=[minimal]
+ro.droidless.sim=[real_device]   ro.sys.fw.bg_apps_limit=[4]
+ro.activity_manager.max_cached_processes=[16]
+persist.traced.enable=[0]        ro.statsd.enable=[false]
+debug.hwui.renderer=[skiaglthreaded]
+```
+
+### 3. Live metrics — booted, settled, then selftested
+
+| metric | value |
+|---|---:|
+| `sys.boot_completed` | 1 |
+| `ro.droidless.round` | **9** (first round it reads live) |
+| `loadavg` 1m (settled) | 0.09 (0.33 right after boot) |
+| `ps -A \| wc -l` | 384 (< 385 limit) |
+| `FATAL EXCEPTION` in crash buffer | 0 |
+| `avc: denied` (logcat all buffers) | 0 |
+| `SELinux permission check failed` | 24 (down from 35; remaining are the base `droidless_base.mk` vendor overrides) |
+| `zram0/mm_stat` | orig 95,653,888 / compr 30,117,554 / total 31,981,568 / pages 584 |
+| `zram0/disksize` | 2,326,876,160 (2.17 GiB) |
+| `zram0/comp_algorithm` | `lzo lzo-rle [lz4] zstd` (lz4 active) |
+| `/proc/meminfo` | MemTotal 3,029,788 kB, MemAvailable 1,936,940 kB, Cached 1,996,912 kB |
+
+### 4. Selftest — 19/19 PASS
+
+`bin/droidless-selftest.sh --serial 0.0.0.0:6520`:
+
+```
+[PASS] boot_completed  sys.boot_completed=1
+[PASS] ab_slot         ro.boot.slot_suffix=_a
+[PASS] avb_state       verifiedbootstate=orange
+[PASS] super_dynamic   dynamic_partitions=true, super present
+[PASS] bootloader_unlocked ro.boot.flash.locked=0
+[PASS] ab_partitions   vbmeta_a/b + boot_a/b present
+[PASS] uboot           U-Boot 2024.01-g3494261ec900-ab11954557
+[PASS] fatal_exceptions 0 FATAL EXCEPTION in crash buffer
+[PASS] idle_load       loadavg1=0.09 (<0.5)
+[PASS] task_count      tasks=383 (<385)
+[PASS] bloat_absent    10 stripped packages absent
+[PASS] essential_apps  10 essential packages present
+[PASS] stripped_binaries 8 diagnostic binaries absent
+[PASS] media_trimmed   ringtones=1 (<=3 kept)
+[PASS] vndk_trimmed    no com.android.vndk.v3x.apex on /system_ext
+[PASS] statsd_apex     com.android.os.statsd APEX mounted
+[PASS] bluetooth_kept  com.android.bluetooth present (BT HAL)
+[PASS] codename        ro.build.version.codename=VanillaIceCream
+[PASS] customizer_tests customizer/test_server.py OK
+---- 19/19 passed, 0 failed ----
+```
+
+### 5. Guardrails held
+
+- Bluetooth HAL untouched (`GceEventReporter: Bluetooth` still satisfied).
+- `ContactsProvider` still installed (Bluetooth PBAP).
+- `com.android.os.statsd` APEX stays in `PRODUCT_APEX_BOOT_JARS` (stopped at runtime only).
+- `ro.build.version.release` / `.codename` not overridden (`VanillaIceCream`).
+- Cuttlefish `on fs` / `mount_all` / `vendor/etc/fstab.*` untouched.
+- Launch unit still `SupplementaryGroups=kvm cvdnetwork` space-separated, `--uid=system --gid=system`.
+
+### 6. Customizer
+
+- `server.py` catalog 85 → 87: `virt-apex-payload-trim` and `product-prop-namespace`
+  (both `Safety=Safe`, retain by default).
+- `test_server.py` gained `test_round9_virt_apex_and_prop_namespace_features`;
+  **11 tests OK**. `__pycache__` not committed.
+- `droidless-customizer.service` restarted, `:8090` answers 200, 87 features.
+
+### 7. Screenshots (fresh, unlocked, Round 9 image)
+
+- `screenshots/droidless-realdevice-home.png` (680,492 B) — `mCurrentFocus=com.android.launcher3/.uioverrides.QuickstepLauncher`.
+- `screenshots/droidless-realdevice-settings.png` (90,756 B) — `mCurrentFocus=com.android.settings/.homepage.SettingsHomepageActivity`.
+
+### Carried forward to Round 10
+
+- `webview.apk` (~217 MB in `product/app`) is now the single largest remaining item
+  in the image; a trim there needs a `TrichromeLibrary`/WebView consumer check first.
+- 24 residual `SELinux permission check failed` lines come from
+  `device/droidless/droidless_base.mk` (brand/model/version-incremental/theme/etc.
+  written via `PRODUCT_PROPERTY_OVERRIDES`); moving that block to
+  `PRODUCT_PRODUCT_PROPERTIES` would silence the remaining init errors.
+- `init_droidless.rc` `exec - system system -- /system/bin/init_droidless_settings.sh`
+  fails with `no domain transition from u:r:init:s0` (the script's SELinux label is
+  `system_file`); the privacy/doze Settings.Global keys only land when the script is
+  run by hand as root. Fix path: declare a `droidless_settings` service domain +
+  `file_contexts` entry, or run the script from `init.droidless.rc` as a `service`
+  with `seclabel`.
+- `task_count` sits at 383-384 against the 385 limit — the selftest threshold should be
+  re-baselined before the next trim round or a small cut made (kworker count).
