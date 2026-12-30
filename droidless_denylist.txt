@@ -207,3 +207,43 @@ neuralnetworks_hal_service_shim_sample
 # Cuttlefish demo/test apps
 com.android.threadnetwork.demoapp
 com.android.cf.testapp
+
+# --- round 4: deep RAM / process / API minimization ---
+# ThreadNetwork demo APK (launcher tile "ThreadNetwork") — no Thread radio on
+# this bench. The module name (not only its package id) is required: the
+# denylist runs against PRODUCT_PACKAGES module names, so
+# com.android.threadnetwork.demoapp never matched anything.
+ThreadNetworkDemoApp
+com.android.hardware.threadnetwork
+# NeuralNetworks sample HALs are apex-internal and start as class hal; stop the
+# init services in init.droidless.rc (service names) and drop the module-level
+# sample driver packages that are not needed for the runtime.
+android.hardware.neuralnetworks-service-sample-all
+android.hardware.neuralnetworks-service-sample-limited
+android.hardware.neuralnetworks-service-shim-sample
+# Cuttlefish test/CTS shims with no CTS runner on this bench
+com.android.cts.ctsshim
+com.android.cts.priv.ctsshim
+# PIN/iPIN "notes" role overlay — no Notes app ships
+com.android.role.notes.enabled
+NotesRoleEnabledOverlay
+# Cuttlefish RF/telephony satellite app (phone module required, satellite app
+# optional and starts a process at boot)
+com.google.android.telephony.satellite
+# Media MTP daemon + its USB plumbing (no host USB on this bench)
+com.android.mtp
+# Cuttlefish wifi dialog (wifi is hard-disabled in launch: -enable_wifi=false)
+com.android.wifi.dialog
+# Device lock controller (no carrier lock / no DPC)
+com.android.devicelockcontroller
+# Virtualization launcher payload (no microdroid VM use case)
+com.android.virtualization.vmlauncher
+com.android.microdroid.empty_payload
+# Remote key provisioning app (no key provisioning server)
+com.android.rkpdapp
+# Dynamic system installation service (no OTA)
+com.android.dynsystem
+# Shared storage backup (no backup transport)
+com.android.sharedstoragebackup
+# Wallpaper/theme chooser bits already covered by AOSP app removal; keep the
+# managed provisioning/safety-center resource packages (framework refs).

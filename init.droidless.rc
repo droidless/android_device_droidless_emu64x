@@ -13,7 +13,7 @@ on late_start
     stop traced_probes
     stop traced_perf
     stop heapprofd
-    # StatsD telemetry
+    # StatsD telemetry (APEX kept for dex_preopt_check; daemon stopped)
     stop statsd
     # Cuttlefish tombstone push + serial logcat forwarder
     stop tombstone_transmit
@@ -29,6 +29,43 @@ on late_start
     stop android.hardware.gnss-service.example
     stop android.hardware.memtrack-service.example
     stop android.hardware.power-service.example
+    # Round 4: extra sample/dev HALs + daemons with no hardware behind them
+    stop android.hardware.ir-service.example
+    stop android.hardware.uwb-service
+    stop android.hardware.contexthub-service.example
+    stop android.hardware.cas-service.example
+    stop android.hardware.authsecret-service.example
+    stop android.hardware.rebootescrow-service.default
+    stop android.hardware.tetheroffload-service.example
+    stop android.hardware.thermal-service.example
+    stop android.hardware.vibrator-service.example
+    stop android.hardware.biometrics.fingerprint-service.example
+    stop android.hardware.biometrics.face-service.example
+    stop android.hardware.input.processor-service.example
+    stop android.hardware.identity-service.remote
+    stop android.hardware.oemlock-service.remote
+    stop android.hardware.secretkeeper-service.nonsecure
+    stop android.hardware.authgraph-service.nonsecure
+    stop android.hardware.confirmationui-service.cuttlefish
+    stop android.hardware.secure_element-service.example
+    stop android.hardware.threadnetwork-service
+    stop android.hardware.nfc-service.cuttlefish
+    stop audio_parameter_parser_service
+    stop android.hardware.audio.effect.service-aidl.example
+    stop android.hardware.audio.service-aidl.example
+    stop wificond
+    stop android.hardware.wifi-service
+    stop nlinterceptor
+    stop ot-daemon
+    stop ot-rcp
+    stop media.metrics
+    stop mediaextractor
+    stop mediadrm
+    stop cameraserver
+    stop android.hardware.camera.provider@2.7-service-google
+    stop drmserver
+    stop incidentd
+    stop socket_vsock_proxy
 
 on property:persist.traced.enable=1
     setprop persist.traced.enable 0
@@ -46,3 +83,33 @@ on property:init.svc.tombstone_transmit=running
 
 on property:init.svc.seriallogging=running
     stop seriallogging
+
+on property:init.svc.wificond=running
+    stop wificond
+
+on property:init.svc.nlinterceptor=running
+    stop nlinterceptor
+
+on property:init.svc.ot-daemon=running
+    stop ot-daemon
+
+on property:init.svc.mediaextractor=running
+    stop mediaextractor
+
+on property:init.svc.mediadrm=running
+    stop mediadrm
+
+on property:init.svc.cameraserver=running
+    stop cameraserver
+
+on property:init.svc.socket_vsock_proxy=running
+    stop socket_vsock_proxy
+
+on property:init.svc.neuralnetworks_hal_service_aidl_sample_all=running
+    stop neuralnetworks_hal_service_aidl_sample_all
+
+on property:init.svc.neuralnetworks_hal_service_aidl_sample_limited=running
+    stop neuralnetworks_hal_service_aidl_sample_limited
+
+on property:init.svc.neuralnetworks_hal_service_shim_sample=running
+    stop neuralnetworks_hal_service_shim_sample

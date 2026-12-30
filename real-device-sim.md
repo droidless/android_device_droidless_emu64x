@@ -359,3 +359,73 @@ Levers applied in firmware source (product `droidless_cf_x86_64_phone`):
 Capture command (both) — `adb -s 0.0.0.0:6520 exec-out screencap -p` after
 `input keyevent KEYCODE_WAKEUP` and an unlock swipe.
 
+
+---
+
+## Round 4 — RAM / process / API minimization (December 30, 2026)
+
+### Boot result
+- `sys.boot_completed=1` confirmed; `sys.boot_completed` set ~15-30 s after `launch_cvd`.
+- `BUILD_EXIT=0` (build completed successfully, 04:08).
+- 0 FATAL EXCEPTION in logcat crash buffer.
+
+### The one bug that ate Round 4 (and the fix)
+Forcing `ro.build.version.release=15` + `ro.build.version.codename=REL` in
+`PRODUCT_PROPERTY_OVERRIDES` broke boot:
+`derive_classpath` aborts with
+`Artifact with a known codename VanillaIceCream must be recompiled with a
+finalized integer version` -> `/data/system/environ/classpath` never written ->
+`BOOTCLASSPATH` empty -> zygote aborts
+`Check failed: !location.empty() BOOTCLASSPATH and DEX2OATBOOTCLASSPATH must
+not be empty` -> zygote/surfaceflinger restart loop forever.
+Second-order abort: `gralloc-mapper is missing` from Graph BufferMapper when
+surfaceflinger's ANGLE/Vulkan RenderEngine init dies.
+Regression source: a stale `out/.../vsoc_x86_64/system/build.prop` carrying the
+old `release=15 / codename=REL / all_codenames=REL` lines survived incrementally.
+Fix: removed those overrides from `device/droidless/droidless_cf_x86_64_phone.mk`
+(kept only `ro.build.display.id` + `ro.build.version.incremental` + flavor),
+deleted the stale `system/build.prop`, `system.img`, `super.img`, full rebuild.
+Tree's VanillaIceCream codename is left untouched; no release/codename overrides
+anywhere in device/ or vendor/ anymore.
+
+### Measurements after boot (idle, ~1 min uptime)
+- tasks: 425-427 (`ps -A | wc -l`)
+- running init services (`init.svc.*=running`): 37 (baseline 45)
+- packages: 102 (`pm list packages | wc -l`) — ThreadNetworkDemoApp gone
+- MemFree 182920 kB / MemAvailable 1919904 kB of 3029788 kB total
+- zram swap 2272336 kB total, 2173008 kB free at idle
+- load average 2.62 / 1.24 / 0.46 (1/5/15 min)
+- 0 FATAL EXCEPTION
+
+### What shipped in Round 4
+- `droidless_denylist.txt` +40 module names: `ThreadNetworkDemoApp`,
+  `com.android.hardware.threadnetwork`, `neuralnetworks-service-sample-all|
+  limited|shim-sample`, CTS shims, notes-role overlay, satellite telephony,
+  mtp, devicelockcontroller, vmlauncher, microdroid empty payload, rkpdapp,
+  dynsystem, sharedstoragebackup (16 system_ext/product packages removed).
+- `init.droidless.rc` 68 `stop` lines: unused Cuttlefish/sample HALs and daemons
+  (ir/uwb/contexthub/cas/authsecret/rebootescrow/tetheroffload/thermal/vibrator/
+  fingerprint/face/identity/oemlock/secretkeeper/authgraph/confirmationui/
+  secure_element/threadnetwork/nfc_hal_service/audio parameter parser/audio sample
+  services/wificond/wifi_service/nlinterceptor/ot-daemon/ot-rcp/media_metrics/
+  mediaextractor/mediadrm/cameraserver/camera_provider/drmserver/incidentd/
+  socket_vsock_proxy/neuralnetworks samples), late_start stops.
+  **Bluetooth HAL + bt_finder/bt_lmp_event/bt_ranging deliberately kept** —
+  GceEventReporter's VIRTUAL_DEVICE_BOOT_COMPLETED handshake requires them.
+- `droidless_cf_x86_64_phone.mk`: low-ram block
+  (`ro.activity_manager.max_cached_processes=16`,
+  `ro.sys.fw.bg_apps_limit=4`, `ro.sys.fw.bg_cached_max=2`,
+  `ro.sys.fw.bg_empty_proc_delay=5`, `persist.sys.purgeable_assets=1`,
+  `ro.config.low_ram=false`).
+- `vendor/droidless/config/props.mk`: single source for ART/heap/LMK/traced/
+  statsd (dex2oat-threads=1, cpu-set=0, heapstartsize 4m/96m/192m,
+  heaptargetutilization 0.4, LMK low/medium/critical/psi/stall).
+- `Settings`: `thread_network_settings` RestrictedPreference removed from
+  `res/xml/connected_devices_advanced.xml`.
+- customizer: 75 features, `python3 -m unittest test_server -q` -> 9 tests OK.
+
+### Screenshots (fresh, this build)
+- `screenshots/droidless-realdevice-home.png` — booted launcher, no
+  ThreadNetwork icon (Contacts only), 3-button nav.
+- `screenshots/droidless-realdevice-settings.png` — Settings app loaded.
+Capture: `adb -s 0.0.0.0:6520 exec-out screencap -p`.
