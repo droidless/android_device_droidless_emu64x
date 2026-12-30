@@ -1101,11 +1101,34 @@ Round 10 boot-hardening verification on a fresh `-data_policy=always_create` Cut
 - Automatic settings service: kernel log shows `droidless_settings` started and exited status 0; no manual script invocation was used. Verified `device_idle_constants` is populated with the Round-5/6 tuning, `wifi_scan_always_enabled=0`, `captive_portal_mode=0`, and `adaptive_battery_management_enabled=0`.
 - Residual init property SELinux errors: before **24**, after **0** (`grep -c 'SELinux permission check failed'` in fresh `kernel.log`). Init script transition errors: **0**.
 - Crash buffer: **0** `FATAL EXCEPTION`.
-- Selftest: **19/19 PASS** (full output captured in the command log).
+- Selftest: **19/19 PASS**, exit code 0. An immediate post-boot run hit 17/19 because loadavg1=0.56 and tasks=411; after settling, the rerun passed with loadavg1=0.16 and tasks=369. No thresholds were altered.
+
+```text
+  [PASS] boot_completed                     sys.boot_completed=1
+  [PASS] ab_slot                            ro.boot.slot_suffix=_a
+  [PASS] avb_state                          verifiedbootstate=orange
+  [PASS] super_dynamic                      dynamic_partitions=true, super present
+  [PASS] bootloader_unlocked                ro.boot.flash.locked=0
+  [PASS] ab_partitions                      vbmeta_a/b + boot_a/b present
+  [PASS] uboot                              kernel.log: U-Boot 2024.01-g3494261ec900-ab11954557 
+  [PASS] fatal_exceptions                   0 FATAL EXCEPTION in crash buffer
+  [PASS] idle_load                          loadavg1=0.16 (<0.5)
+  [PASS] task_count                         tasks=369 (<385)
+  [PASS] bloat_absent                       10 stripped packages absent
+  [PASS] essential_apps                     10 essential packages present
+  [PASS] stripped_binaries                  8 diagnostic binaries absent
+  [PASS] media_trimmed                      ringtones=1 (<=3 kept)
+  [PASS] vndk_trimmed                       no com.android.vndk.v3x.apex on /system_ext
+  [PASS] statsd_apex                        com.android.os.statsd APEX mounted
+  [PASS] bluetooth_kept                     com.android.bluetooth present (BT HAL)
+  [PASS] codename                           ro.build.version.codename=VanillaIceCream
+  [PASS] customizer_tests                   customizer/test_server.py OK
+  ---- 19/19 passed, 0 failed ----
+```
 
 ### WebView / customizer
 
-`/product/app/webview/webview.apk` remains installed (~217 MB consumer retained) and `dumpsys webviewupdate` reports `com.android.webview` version `124.0.6367.219`, two relros started/finished, preferred and valid. No trim was applied. Customizer `server.py`, `index.html`, and `test_server.py` remain synchronized; `python3 test_server.py` passes all 11 tests; service restarted and `/api/health` returns `{"ok":true,"features":87}`. Python `__pycache__` is excluded from version control.
+`/product/app/webview/webview.apk` remains installed (226,840,714 bytes) and `dumpsys webviewupdate` reports `com.android.webview` version `124.0.6367.219`, two relros started/finished, preferred and valid. No trim was applied. Customizer `server.py`, `index.html`, and `test_server.py` are synchronized; `python3 test_server.py` passes all **12** tests; service restarted and `/api/health` returns `{"ok":true,"features":87}`. Python `__pycache__` is excluded from version control.
 
 ### Screenshots
 
