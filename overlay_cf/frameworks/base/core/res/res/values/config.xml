@@ -12,4 +12,19 @@
     <bool name="config_droidless_enable_background_install_control">false</bool>
     <bool name="config_droidless_enable_telemetry_services">false</bool>
     <bool name="config_droidless_enable_network_watchlist">false</bool>
+
+    <!-- Round 20: unused optional services on Cuttlefish. -->
+    <bool name="config_droidless_enable_bugreport">false</bool>
+    <bool name="config_droidless_enable_binary_transparency">false</bool>
+    <bool name="config_droidless_enable_testharness">false</bool>
+    <bool name="config_droidless_enable_music_recognition">false</bool>
+    <bool name="config_droidless_enable_content_capture">false</bool>
+    <bool name="config_droidless_enable_content_suggestions">false</bool>
+    <bool name="config_droidless_enable_search_ui">false</bool>
+    <bool name="config_droidless_enable_smartspace">false</bool>
+    <bool name="config_droidless_enable_contextual_search">false</bool>
+    <bool name="config_droidless_enable_wallpaper_effects_generation">false</bool>
+    <bool name="config_droidless_enable_translation">false</bool>
+    <bool name="config_droidless_enable_serial">false</bool>
+    <bool name="config_droidless_enable_print">false</bool>
 </resources>

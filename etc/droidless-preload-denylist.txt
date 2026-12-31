@@ -1,0 +1,10 @@
+# Droidless Round 20: optional Zygote class-preload exclusions.
+# One exact class or package prefix per line; comments and blank lines ignored.
+# Keep framework, graphics, UI, launcher, settings, Bluetooth and WebView intact.
+android.adservices.
+android.health.connect.
+android.app.ondeviceintelligence.
+android.app.wearable.
+android.service.voice.
+android.speech.
+android.app.game.
