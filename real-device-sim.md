@@ -1442,7 +1442,9 @@ Repeat boot `99369c38-7f3c-465a-b007-19a7d031d990`, PID 802: 24/26 then 25/26 wh
 - Keep `VanillaIceCream`/SDK 35 as-is; do not force `ro.build.version.release=15` or `ro.build.version.codename=REL` without resolving `derive_classpath` behavior.
 - Fastboot flashing/recovery/slot switching remain untested.
 
-## Round 15 — U-Boot fastboot and Virtual A/B (2026-12-31 UTC)
+## Round 15
+
+U-Boot fastboot and Virtual A/B (2026-12-31 UTC)
 
 ### Build and measured footprint
 
