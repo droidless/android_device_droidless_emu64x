@@ -164,12 +164,12 @@ else row "essential_apps" FAIL "missing:$MISSING"; fi
 # ---------- 7. stripped binaries absent (round-6 footprint) ----------
 BINHITS=""
 for b in incidentd profcollectd bugreport bugreportz dumpstate layertracegenerator \
-         simpleperf tcpdump; do
+         simpleperf tcpdump idlcli evemu-record; do
     if sh_dev "test -e /system/bin/$b && echo yes" | grep -q yes; then
         BINHITS="$BINHITS $b"
     fi
 done
-if [ -z "$BINHITS" ]; then row "stripped_binaries" PASS "8 diagnostic binaries absent"
+if [ -z "$BINHITS" ]; then row "stripped_binaries" PASS "10 userdebug tools absent"
 else row "stripped_binaries" FAIL "still present:$BINHITS"; fi
 
 # ---------- 8. media footprint (round 6) ----------

@@ -19,6 +19,11 @@ settings put global wifi_networks_available_notification_on 0
 settings put global wifi_sleep_policy 2
 settings put global wifi_wakeup_enabled 0
 
+# Round 16: do not keep a speculative cellular request active alongside
+# Ethernet. Cellular remains available on demand; do not modify proxy, tap,
+# routing, ADB, or the user-facing mobile_data switch.
+settings put global mobile_data_always_on 0
+
 # Don't let apps hold the device awake indefinitely in the background.
 settings put global stay_on_while_plugged_in 0
 

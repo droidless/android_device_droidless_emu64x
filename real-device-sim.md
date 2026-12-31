@@ -1573,3 +1573,282 @@ Host evidence: `/var/lib/vz/droidless/audit/r15/` (including earlier samples, fi
 
 - Check proxy interface selection against the actual Cuttlefish Ethernet topology. Preserve the direct tap fallback. Fastbootd, recovery, flashing and slot switching are untested. Do not switch to B based on metadata flags alone; use a disposable instance with a complete rollback image for write tests.
 - Compare paired boots at matched uptime and HOME focus, preserving early samples. Keep the boot-critical components and existing task/load gates. Do not count optional CLI removals as daemon savings.
+
+## Round 16
+
+### Cuttlefish footprint and cellular idle policy — 2026-12-31 UTC
+
+`droidless_cf_x86_64_phone` userdebug, Android 15 AOSP (`VanillaIceCream`, SDK 35). On the paired boots, `system.img` shrank by 180224 bytes (176 KiB). The provisioned `super.img` length did not change. The device passed all 26 checks after settling. The paired start-to-screen interval was 2427 ms longer; one pair does not establish a trend.
+
+- The Round 15 `du -ak` audit (KiB) found `/system/apex` 176996, `/system/framework` 152044 and fonts 68088; Settings 63956, SystemUI 46684 and Launcher3QuickStep 35556 in `/system_ext`; LatinIME 13084 and Contacts 7816 in `/product`; and `/vendor/apex` 123824 including Vulkan 41344. These serve the runtime, language coverage, UI, input or HALs and were retained. WebView was excluded from cuts and remained 226840714 bytes.
+- Denylisted two standalone userdebug tools: `/system/bin/idlcli` (172680 bytes) and `/system/bin/evemu-record` (119928). Both disappeared; the existing selftest now checks ten paths. Their combined logical length of 292608 bytes is not the compressed image delta or daemon RAM. Package count stayed 90. `du -sk` before → after: `/system` 636776 → 636600; `/system_ext` 164120 → 164120; `/product` 159112 → 159112; `/vendor` 141424 → 141424.
+- Updated the single `ro.droidless.round=16` entry in `PRODUCT_PRODUCT_PROPERTIES`, read back in `/product/etc/build.prop` and via `getprop`. No release/codename override. The prerelease guest reports release `14`, codename `VanillaIceCream`, SDK `35`.
+- The boot settings script changes `mobile_data_always_on` from 1 to 0. `dumpsys connectivity` showed cellular background request 2 in Round 15 and its RELEASE in Round 16. This does not turn off the mobile data switch. No battery or power saving was measured.
+- `init.droidless.rc` was unchanged. Bluetooth HAL, ContactsProvider/PBAP, statsd boot JAR and mounted APEX, Cuttlefish first-stage mounts and fstab files, standard camera, WebView, AVB, A/B, GPT and dynamic super were retained. The statsd daemon is stopped at runtime.
+
+### Build and boot evidence
+
+The system journal records the build start at 05:38:35 and the paired launch at 05:51:03 UTC. The wrapper completed in 04:11. `logs/build-cuttlefish.exit` contained exactly `BUILD_EXIT=0`. The running CVD unit reported `User=system`, `Group=system`, `SupplementaryGroups=kvm cvdnetwork` and `MemoryMax=infinity`.
+
+```sh
+sudo systemd-run --unit=droidless-cf-build --uid=system --gid=system --collect --property=MemoryMax=infinity --property=MemoryHigh=infinity --property=CPUQuota=1200% --property=Type=exec /var/lib/vz/droidless/bin/build_cuttlefish.sh
+sudo systemd-run --unit=droidless-cvd --collect --uid=system --gid=system --property=MemoryMax=infinity --property="SupplementaryGroups=kvm cvdnetwork" /var/lib/vz/droidless/repos/android_device_droidless_emu64x/tools/launch_droidless_cuttlefish.sh
+```
+
+Round 15 boot ID `f4516e7f-2ec9-46d0-9bb9-c86244bbfeae`; paired Round 16 `b0ca9d06-52cf-49f2-b1c4-51319a41653f`. `sys.boot_completed=1` and round 16 were observed at 29.91 s. The paired sample started 135.84 s later. `system_server` PID 823 persisted through UI and WebRTC checks. Boot animation stopped, SystemUI and Launcher3 were running. Both Round 16 boot captures and the post-UI and post-video logs had zero `FATAL EXCEPTION` matches.
+
+### Ethernet, proxy and media
+
+- Both boots: `eth1` UP (`fe80::21a:11ff:fee1:cf00/64` only), `networkAgent: null`, `ipClient: null`, no IPv4 lease. `buried_eth0` UP (`255.255.255.255/31`); `hwsim0`, `wlan0`, `wlan1` DOWN. Global HTTP proxy `null`. Android reported `Active default network: none` on both boots. The dummy0 table is not an internet route. Guest internet access was not verified.
+- Host `cvd-etap-01` and `cvd-mtap-01` UP, `cvd-wtap-01` DOWN, persistent TAPs uid 1000/gid 986. The scoped IPv6 route uses `cvd-etap-01` and the neighbor MAC matches guest `eth1`. Two scoped echo probes received no replies. The inactive fastboot proxy still targets missing `cvd-ebr`; preserve the direct tap TCP 5554 fallback from Round 15. No host routes, proxy configuration or taps changed. No bootloader switch this round.
+- The Android-mode host `socket_vsock_proxy` maps TCP 6520 to vsock CID 3 port 5555. The separate guest proxy was stopped, `adbd` running. ADB serial `0.0.0.0:6520` stayed online after the video check.
+- WebRTC operator HTTPS 8443 returned 200, `/devices` listed `cvd-1`, and the client HTML returned 200. A local aiortc peer exchanged an offer and answer over `/connect_client`, connected and decoded three distinct 720×1280 video frames at PTS 0, 4950 and 6390. Inbound video: 61 packets received, 0 lost in this short check. This verifies local video, not remote NAT traversal or audio.
+
+### Matched HOME samples
+
+`audit/r16/sample.sh` focused QuickstepLauncher on each fresh boot. Sampling windows in guest uptime: Round 15 165.36–165.43 s; Round 16 165.75–165.83 s. One-minute load was 0.58 → 0.82 and `ps -A` line count was 429 → 437. The subsequent selftest counts separately. `MemAvailable` changed by +428 kB, `AnonPages` by -18924 kB, and zRAM allocation by +991232 bytes. These are single observations during first-boot work, not evidence of a sustained RAM improvement.
+
+| /proc/meminfo (kB) | Round 15 | Round 16 | Change |
+|---|---:|---:|---:|
+| `MemTotal` | 3029788 | 3029784 | -4 |
+| `MemFree` | 158144 | 163820 | +5676 |
+| `MemAvailable` | 1943140 | 1943568 | +428 |
+| `Buffers` | 6348 | 6364 | +16 |
+| `Cached` | 1974152 | 1969320 | -4832 |
+| `SwapCached` | 0 | 0 | 0 |
+| `Active` | 1555604 | 1555464 | -140 |
+| `Inactive` | 929924 | 906436 | -23488 |
+| `Active(anon)` | 558184 | 539104 | -19080 |
+| `Inactive(anon)` | 2672 | 2672 | 0 |
+| `Active(file)` | 997420 | 1016360 | +18940 |
+| `Inactive(file)` | 927252 | 903764 | -23488 |
+| `Unevictable` | 48468 | 48376 | -92 |
+| `Mlocked` | 4196 | 4244 | +48 |
+| `SwapTotal` | 2272336 | 2272332 | -4 |
+| `SwapFree` | 2177616 | 2175052 | -2564 |
+| `Dirty` | 1340 | 1208 | -132 |
+| `Writeback` | 0 | 0 | 0 |
+| `AnonPages` | 553560 | 534636 | -18924 |
+| `Mapped` | 739536 | 738400 | -1136 |
+| `Shmem` | 52656 | 52348 | -308 |
+| `KReclaimable` | 34332 | 32936 | -1396 |
+| `Slab` | 165080 | 164316 | -764 |
+| `SReclaimable` | 34332 | 32936 | -1396 |
+| `SUnreclaim` | 130748 | 131380 | +632 |
+| `KernelStack` | 22840 | 22912 | +72 |
+| `PageTables` | 55856 | 57332 | +1476 |
+| `SecPageTables` | 0 | 0 | 0 |
+| `NFS_Unstable` | 0 | 0 | 0 |
+| `Bounce` | 0 | 0 | 0 |
+| `WritebackTmp` | 0 | 0 | 0 |
+| `CommitLimit` | 3787228 | 3787224 | -4 |
+| `Committed_AS` | 72325404 | 72318988 | -6416 |
+| `VmallocTotal` | 34359738367 | 34359738367 | 0 |
+| `VmallocUsed` | 47236 | 47316 | +80 |
+| `VmallocChunk` | 0 | 0 | 0 |
+| `Percpu` | 4912 | 4976 | +64 |
+| `AnonHugePages` | 0 | 0 | 0 |
+| `ShmemHugePages` | 0 | 0 | 0 |
+| `ShmemPmdMapped` | 0 | 0 | 0 |
+| `FileHugePages` | 0 | 0 | 0 |
+| `FilePmdMapped` | 0 | 0 | 0 |
+| `CmaTotal` | 0 | 0 | 0 |
+| `CmaFree` | 0 | 0 | 0 |
+| `DirectMap4k` | 54820 | 52772 | -2048 |
+| `DirectMap2M` | 2023424 | 2025472 | +2048 |
+| `DirectMap1G` | 1048576 | 1048576 | 0 |
+
+`/sys/block/zram0/mm_stat` in kernel field order (first five values in bytes, then page counters):
+
+```text
+Round 15: 96657408 30398420 32161792 0 32161792 571 0 314 314
+Round 16: 99266560 31232217 33153024 0 33153024 599 0 341 341
+```
+
+### Boot progress
+
+| Event value (ms) | Round 15 | Round 16 | Change |
+|---|---:|---:|---:|
+| `boot_progress_start` | 12395 | 14221 | +1826 |
+| `boot_progress_preload_start` | 12867 | 14697 | +1830 |
+| `boot_progress_preload_end` | 13344 | 15177 | +1833 |
+| `boot_progress_system_run` | 13720 | 15598 | +1878 |
+| `boot_progress_pms_start` | 13919 | 22565 | +8646 |
+| `boot_progress_pms_system_scan_start` | 14861 | 23356 | +8495 |
+| `boot_progress_pms_data_scan_start` | 15724 | 24087 | +8363 |
+| `boot_progress_pms_scan_end` | 15725 | 24089 | +8364 |
+| `boot_progress_pms_ready` | 15794 | 24149 | +8355 |
+| `boot_progress_ams_ready` | 22613 | 26147 | +3534 |
+| `boot_progress_enable_screen` | 23233 | 27486 | +4253 |
+
+Start → PMS ready: 3399 → 9928 ms (+6529). Start → enable screen: 10838 → 13265 ms (+2427); the absolute enable-screen event moved by +4253 ms. The largest delay was system_run → pms_start (199 → 6967 ms). The separate first Round 16 boot logged start 10235 and enable screen 21728 ms; its 290 s sample is not the paired memory comparison.
+
+### Post-launch image file lengths
+
+| Image (bytes) | Round 15 | Round 16 | Change |
+|---|---:|---:|---:|
+| `boot.img` | 67108864 | 67108864 | 0 |
+| `dtb.img` | 11 | 11 | 0 |
+| `init_boot.img` | 8388608 | 8388608 | 0 |
+| `odm.img` | 479232 | 479232 | 0 |
+| `odm_dlkm.img` | 348160 | 348160 | 0 |
+| `product.img` | 166027264 | 166027264 | 0 |
+| `ramdisk.img` | 2838980 | 2838980 | 0 |
+| `super.img` | 7516192768 | 7516192768 | 0 |
+| `super_empty.img` | 5488 | 5488 | 0 |
+| `system.img` | 662016000 | 661835776 | -180224 |
+| `system_dlkm.img` | 6991872 | 6991872 | 0 |
+| `system_ext.img` | 171192320 | 171192320 | 0 |
+| `system_other.img` | 720896 | 720896 | 0 |
+| `userdata.img` | 2568492 | 2568492 | 0 |
+| `vbmeta.img` | 65536 | 65536 | 0 |
+| `vbmeta_system.img` | 65536 | 65536 | 0 |
+| `vbmeta_system_dlkm.img` | 65536 | 65536 | 0 |
+| `vbmeta_vendor_dlkm.img` | 65536 | 65536 | 0 |
+| `vendor-bootconfig.img` | 221 | 221 | 0 |
+| `vendor.img` | 146694144 | 146694144 | 0 |
+| `vendor_boot-debug.img` | 18184192 | 18184192 | 0 |
+| `vendor_boot-test-harness.img` | 18184192 | 18184192 | 0 |
+| `vendor_boot.img` | 67108864 | 67108864 | 0 |
+| `vendor_dlkm.img` | 1060864 | 1060864 | 0 |
+| `vendor_ramdisk-debug.img` | 18171910 | 18171913 | +3 |
+| `vendor_ramdisk-test-harness.img` | 18172294 | 18172297 | +3 |
+| `vendor_ramdisk.img` | 17919492 | 17919495 | +3 |
+
+All three vendor ramdisk variants grew by 3 bytes each. Other than these and `system.img`, all listed file lengths matched. Equal lengths do not imply identical content.
+
+### Verification and Customizer
+
+The first Round 16 boot passed 26/26. On the separate paired boot the first check passed 24/26 (load 0.82, tasks 436), then 25/26 at 322 s (load 0.17, tasks 403). At about 414 s it passed 26/26 (0.13, 379). A later recheck also passed (0.30, 365). Thresholds stayed below 0.5 and 385. Both settled tools exited 0 with 0 bytes on stderr. Below is their stdout, with trailing spaces trimmed.
+
+```text
+droidless-selftest: serial=0.0.0.0:6520
+  [PASS] boot_completed                     sys.boot_completed=1
+  [PASS] ab_slot                            ro.boot.slot_suffix=_a
+  [PASS] avb_state                          verifiedbootstate=orange
+  [PASS] super_dynamic                      dynamic_partitions=true, super present
+  [PASS] bootloader_unlocked                ro.boot.flash.locked=0
+  [PASS] ab_partitions                      vbmeta_a/b + boot_a/b present
+  [PASS] uboot                              kernel.log: U-Boot 2024.01-g3494261ec900-ab11954557
+  [PASS] fatal_exceptions                   0 FATAL EXCEPTION in crash buffer
+  [PASS] idle_load                          loadavg1=0.13 (<0.5)
+  [PASS] task_count                         tasks=379 (<385)
+  [PASS] bloat_absent                       10 stripped packages absent
+  [PASS] essential_apps                     10 essential packages present
+  [PASS] stripped_binaries                  10 userdebug tools absent
+  [PASS] media_trimmed                      ringtones=1 (<=3 kept)
+  [PASS] vndk_trimmed                       no com.android.vndk.v3x.apex on /system_ext
+  [PASS] statsd_apex                        com.android.os.statsd APEX mounted
+  [PASS] bluetooth_kept                     com.android.bluetooth present (BT HAL)
+  [PASS] codename                           ro.build.version.codename=VanillaIceCream
+  [PASS] round_marker                       ro.droidless.round=16 (>=13)
+  [PASS] auto_settings                      wifi_scan_always_enabled=0 captive_portal_mode=0
+  [PASS] selinux_boot_audit                 kernel.log: 0 SELinux permission check failed
+  [PASS] ui_defaults                        animations=0.5x, window blur off
+  [PASS] background_defaults                location off (u0), open network notifications off
+  [PASS] radio_features                     Bluetooth retained, NFC and UWB not advertised
+  [PASS] camera_variant                     standard provider only, no fastscenecycle
+  [PASS] customizer_tests                   customizer/test_server.py OK
+  ---- 26/26 passed, 0 failed ----
+```
+
+```text
+================ droidless-devcheck ================
+-- device ---
+product                      droidless
+build                        droidless-v15.0-UNOFFICIAL
+bootloader                   unknown
+boot_completed               1
+
+-- A/B slots ---
+ro.boot.slot_suffix          _a
+bootctl get-number-slots     2
+current slot bootable        1
+ro.boot.flash.locked         0
+bootctl get-current-slot     0
+bootctl get-active-boot-slot 0
+bootctl get-suffix           _a
+is-slot-marked-successful    1
+slots present                a b
+
+-- AVB / verified boot ---
+ro.boot.verifiedbootstate    orange
+ro.boot.vbmeta.digest        af6c9c063fe884c5a65a5077d77670eb...
+avbctl get-verity            verity is enabled on slot with suffix _a.
+avbctl get-verification      verification is enabled on slot with suffix _a.
+AVB / current slot           PASS
+vbmeta partition             vbmeta_a
+vbmeta image exists          1
+
+-- partitions (dynamic super) ---
+ro.boot.dynamic_partitions   true
+lpdump logical partitions    product_a,product_b,system_a,system_b,system_ext_a,system_ext_b,system_dlkm_a,system_dlkm_b,odm_a,odm_b,vendor_a,vendor_b,vendor_dlkm_a,vendor_dlkm_b,odm_dlkm_a,odm_dlkm_b
+A/B super layout             PASS
+super device                 lrwxrwxrwx 1 root root 16 2026-12-31 05:51 /dev/block/by-name/super -> /dev/block/vda16
+  by-name (first 24):
+    boot_a
+    boot_b
+    bootconfig
+    frp
+    init_boot_a
+    init_boot_b
+    metadata
+    misc
+    super
+    uboot_env
+    userdata
+    vbmeta
+    vbmeta_a
+    vbmeta_b
+    vbmeta_system_a
+    vbmeta_system_b
+    vbmeta_system_dlkm_a
+    vbmeta_system_dlkm_b
+    vbmeta_vendor_dlkm_a
+    vbmeta_vendor_dlkm_b
+    vda
+    vdb
+    vendor_boot_a
+    vendor_boot_b
+  logical partitions:
+    by-uuid
+    com.android.adbd
+    com.android.adservices
+    com.android.appsearch
+    com.android.art
+    com.android.cellbroadcast
+    com.android.configinfrastructure
+    com.android.conscrypt
+    com.android.crashrecovery
+    com.android.extservices
+    com.android.ipsec
+    com.android.media
+    com.android.media.swcodec
+    com.android.mediaprovider
+    com.android.neuralnetworks
+    com.android.ondevicepersonalization
+    com.android.permission
+    com.android.profiling
+    com.android.resolv
+    com.android.scheduling
+
+-- mounts ---
+    /dev/block/dm-11 on /product type erofs (ro,seclabel,relatime,user_xattr,acl,cache_strategy=readaround)
+    /dev/block/dm-13 on /vendor type erofs (ro,seclabel,relatime,user_xattr,acl,cache_strategy=readaround)
+    /dev/block/dm-96 on /data type f2fs (rw,lazytime,seclabel,nosuid,nodev,noatime,background_gc=on,nogc_merge,discard,discard_unit=block,user_xattr,inline_xattr,acl,inline_data,inline_dentry,flush_merge,barrier,extent_cache,mode=adaptive,active_logs=6,reserve_root=32768,resuid=0,resgid=0,inlinecrypt,alloc_mode=reuse,checkpoint_merge,fsync_mode=posix,compress_algorithm=lz4,compress_log_size=2,compress_mode=fs,memory=normal,errors=continue)
+
+-- fastboot / fastbootd readiness ---
+sys.usb.config               adb
+ro.fastbootd.enable          false
+====================================================
+```
+
+Customizer `fb5d7f0508190e3886d0aa0dcafca847053a66f0`: `python3 -B test_server.py` passed 22 tests. The service restarted at 05:39:15 UTC on :8090. Live health reported 103 features, and the served UI matched `index.html`. `cf-idlcli` and `cf-evemu-record` are independent, initially unchecked restore controls. `cf-cellular-on-demand` is a checked read-only indicator derived from the boot script. No Python cache files were tracked.
+
+Both fresh unlocked captures showed `isKeyguardShowing=false` and the intended activity in focus. Visually verified and mirrored `screenshots/droidless-realdevice-home.png` and `screenshots/droidless-realdevice-settings.png` (720×1280). Raw host evidence: `/var/lib/vz/droidless/audit/r16/` including `15/`, `16/`, `16-290/`, `paired-*`, `settled-*`, `recheck-*`, `peer.log`, `tap-verified.log` and `after-peer.*`.
+
+### Round 17 handoff
+
+1. Repeat fresh matched HOME boots and compare the system_run → pms_start interval and time to settle. Preserve the two-minute early check and unchanged gates; keep cold and settled results separate.
+2. On a disposable instance, trace Ethernet request matching and IpClient creation before changing DHCP or routing. Check bridge selection for the fastboot proxy independently of working ADB and WebRTC. Preserve the direct tap fallback. Recovery, fastbootd, flashing and slot switching are not validated here.
+3. Preserve native Android version derivation, Bluetooth/ContactsProvider, the statsd APEX boot classpath, camera, WebView and the Cuttlefish AVB, A/B and mount chain. Verify each further trim on a fresh guest, not just in the denylist.

@@ -303,3 +303,8 @@ ot-cli-ftd
 tracepath
 tracepath6
 traceroute6
+
+# Round 16: standalone userdebug command-line tools. Keep the Binder
+# libraries/services, evdev input stack and all Cuttlefish transport code.
+idlcli
+evemu-record
