@@ -69,6 +69,13 @@ if cmd jobscheduler get-job-state -u 0 android 1145656139 >/dev/null 2>&1; then
         log -t init_droidless_settings -p w 'diskstats job cancellation failed'
 fi
 
+# Round 18: skip the daily camera usage dump, not the camera provider.
+# CameraStatsJobService uses 0xCA3E7A in Android's default namespace.
+if cmd jobscheduler get-job-state -u 0 android 13254266 >/dev/null 2>&1; then
+    cmd jobscheduler cancel -u 0 android 13254266 >/dev/null ||
+        log -t init_droidless_settings -p w 'camera stats job cancellation failed'
+fi
+
 # Round 12: avoid software-rendered cross-window blur on SwiftShader.
 # Keep all three 0.5x transitions; do not disable animation callbacks.
 settings put global disable_window_blurs 1

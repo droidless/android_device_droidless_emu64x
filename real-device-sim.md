@@ -2043,3 +2043,372 @@ Fresh 720×1280 screenshots were visually inspected as unlocked Home (QuickstepL
 2. Attribute each remaining job/alarm before considering a trim. Preserve narrow ID/package targeting; never cancel all Android jobs.
 3. Validate future customizer payload choices with a real rebuild and fresh boot, not just a parser test. Keep the classpaths and dependency-critical `SdkSandbox`/JNI payload behavior, Bluetooth/ContactsProvider, statsd runtime stop, native Android version derivation, WebView/camera and Cuttlefish A/B/AVB/dynamic-partition/mount chain.
 4. Verify remote publication with authenticated `gh api repos/droidless/<repo>/branches/<branch>` reads against local commit IDs; do not infer success from a local tracking ref.
+
+## Round 18
+
+### Cuttlefish x86_64 phone — 2026-12-31 UTC
+
+The Round 18 `system.img` is **4,005,888 bytes smaller** than Round 17. The 33 system APEX archives shrank by **6,627,328 bytes**. These are different measurements of overlapping content, not additive savings. The daily camera statistics job disappeared; the total number of pending alarms did not fall.
+
+Evidence: `/var/lib/vz/droidless/audit/round18/`. `before/` is the live Round 17 baseline, `after/` the early Round 18 check and `settled/` the later check on the same Round 18 boot. `sample.sh` records the sampling commands.
+
+- Build: `droidless_cf_x86_64_phone`, `systemd-run --unit=droidless-cf-build --collect --uid=system --gid=system`, `bin/build_cuttlefish.sh`. The journal records successful completion in 13:43 and `logs/build-cuttlefish.exit` contains `BUILD_EXIT=0` at 08:53:35 UTC.
+- Launch: `systemd-run --unit=droidless-cvd --collect --uid=system --gid=system --property=MemoryMax=infinity --property="SupplementaryGroups=kvm cvdnetwork" /var/lib/vz/droidless/repos/android_device_droidless_emu64x/tools/launch_droidless_cuttlefish.sh`. The unit is active. The guest returned `sys.boot_completed=1`, `ro.droidless.round=18`, SDK 35, `VanillaIceCream`, native release string `14` (no release/codename override), and `init.svc.bootanim=stopped`. Boot ID `a4963f42-8ec2-4db6-983e-b9c833ae1527`; system_server, SystemUI and Launcher3 PIDs were 791, 1570 and 1951 at both checks.
+- The early check at 258.01 s uptime after the boot wait scored **24/26**: 414 tasks exceeded the unchanged threshold and the customizer suite reported two failures and five errors. Its devcheck exited 0 with empty stderr. The later check at 1,229.50 s uptime passed **26/26** with 373 tasks; devcheck exited 0 with 0 bytes of stderr. Both logcat snapshots contained zero `FATAL EXCEPTION`, `Fatal signal`, `UnsatisfiedLinkError` or `ANR in` entries. The early records remain in `after/`.
+- The round marker was updated in place in `PRODUCT_PRODUCT_PROPERTIES`. Bluetooth HAL, ContactsProvider, the standard camera provider, `/product/app/webview/webview.apk`, `on fs`/`mount_all`, vendor fstab files and the statsd APEX boot entry were preserved. The statsd APEX is mounted and `init.svc.statsd=stopped` via `stop statsd`. Slot `_a` was successful; verity and verification were enabled on this unlocked (orange) guest. No flashing or slot switch was tested.
+
+### Payload selection and image sizes
+
+- `packages/apps/Nfc/apex/Android.bp`: removed `NfcNciApex` and its dedicated `libnfc_nci_jni` together from the non-NFC Cuttlefish configuration. `com.android.nfcservices` remains registered with `framework-nfc.jar` and its classpath fragment. The NFC client is not available on this build.
+- `packages/modules/HealthFitness/apex/Android.bp`: removed `HealthConnectBackupRestore` only. Health Connect backup/restore is unavailable; `HealthConnectController` still defines health permissions. Both `framework-healthfitness.jar` and `service-healthfitness.jar` remain. The before/settled package and mounted payload listings confirm that `com.android.nfc`, `com.android.health.connect.backuprestore` and the NFC client JNI disappeared, not the supporting APEXes.
+- Kept Profiling's framework/service jars, ExtServices' APK and classifier library, and the UWB framework, service, resources and JNI. The largest archives (i18n, Bluetooth and ART) were left intact. Non-WebView APK review found `framework-res.apk` (36,254,944 B), TeleService (9,615,159 B), Settings (76,494,202 B), SystemUI (32,778,523 B), LatinIME (19,363,089 B) and CuttlefishService (184,734 B). Product cutout overlays reached 24,926 B; the vendor framework overlay was 12,709 B. These were retained for resources, telephony, UI, input and device configuration.
+
+File lengths from `before/sizes.json` and `settled/sizes.json` under `out/aosp/target/product/vsoc_x86_64/`. Both measurements use expanded post-launch `super.img`; lengths are not mounted allocation or sparse transfer sizes.
+
+#### APEX / CAPEX archives
+
+| File | Round 17 (B) | Round 18 (B) | Delta (B) |
+|---|---:|---:|---:|
+| `system/apex/com.android.i18n.apex` | 41,406,464 | 41,406,464 | 0 |
+| `system/apex/com.android.btservices.apex` | 24,281,088 | 24,281,088 | 0 |
+| `system/apex/com.android.art.capex` | 21,393,408 | 21,393,408 | 0 |
+| `system/apex/com.android.healthfitness.apex` | 13,312,000 | 13,279,232 | -32,768 |
+| `system/apex/com.android.media.swcodec.capex` | 12,472,320 | 12,472,320 | 0 |
+| `system/apex/com.android.tethering.capex` | 12,083,200 | 12,083,200 | 0 |
+| `system/apex/com.android.mediaprovider.capex` | 11,681,792 | 11,681,792 | 0 |
+| `system/apex/com.android.extservices.capex` | 9,994,240 | 9,994,240 | 0 |
+| `system/apex/com.android.runtime.apex` | 9,682,944 | 9,682,944 | 0 |
+| `system/apex/com.android.permission.capex` | 7,958,528 | 7,958,528 | 0 |
+| `system/apex/com.android.cellbroadcast.capex` | 5,455,872 | 5,455,872 | 0 |
+| `system/apex/com.android.adbd.capex` | 4,870,144 | 4,870,144 | 0 |
+| `system/apex/com.android.neuralnetworks.capex` | 4,587,520 | 4,587,520 | 0 |
+| `system/apex/com.android.os.statsd.apex` | 4,300,800 | 4,300,800 | 0 |
+| `system/apex/com.android.conscrypt.capex` | 3,391,488 | 3,391,488 | 0 |
+| `system/apex/com.android.media.capex` | 3,317,760 | 3,317,760 | 0 |
+| `system/apex/com.android.wifi.capex` | 2,973,696 | 2,973,696 | 0 |
+| `system/apex/com.android.virt.apex` | 2,871,296 | 2,871,296 | 0 |
+| `system/apex/com.android.resolv.capex` | 2,228,224 | 2,228,224 | 0 |
+| `system/apex/com.android.appsearch.capex` | 1,994,752 | 1,994,752 | 0 |
+| `system/apex/com.android.uwb.capex` | 1,937,408 | 1,937,408 | 0 |
+| `system/apex/com.android.sdkext.apex` | 983,040 | 983,040 | 0 |
+| `system/apex/com.android.tzdata.apex` | 929,792 | 929,792 | 0 |
+| `system/apex/com.android.adservices.capex` | 573,440 | 573,440 | 0 |
+| `system/apex/com.android.nfcservices.apex` | 7,045,120 | 450,560 | -6,594,560 |
+| `system/apex/com.android.ipsec.capex` | 442,368 | 442,368 | 0 |
+| `system/apex/com.android.devicelock.apex` | 397,312 | 397,312 | 0 |
+| `system/apex/com.android.rkpd.apex` | 356,352 | 356,352 | 0 |
+| `system/apex/com.android.profiling.capex` | 344,064 | 344,064 | 0 |
+| `system/apex/com.android.configinfrastructure.capex` | 331,776 | 331,776 | 0 |
+| `system/apex/com.android.ondevicepersonalization.capex` | 233,472 | 233,472 | 0 |
+| `system/apex/com.android.scheduling.capex` | 163,840 | 163,840 | 0 |
+| `system/apex/com.android.crashrecovery.capex` | 135,168 | 135,168 | 0 |
+| **Total** | **214,130,688** | **207,503,360** | **-6,627,328** |
+
+#### Partition images and image intermediates
+
+| File | Round 17 (B) | Round 18 (B) | Delta (B) |
+|---|---:|---:|---:|
+| `boot.img` | 67,108,864 | 67,108,864 | 0 |
+| `dtb.img` | 11 | 11 | 0 |
+| `init_boot.img` | 8,388,608 | 8,388,608 | 0 |
+| `odm.img` | 479,232 | 479,232 | 0 |
+| `odm_dlkm.img` | 348,160 | 348,160 | 0 |
+| `product.img` | 166,027,264 | 166,027,264 | 0 |
+| `ramdisk.img` | 2,838,980 | 2,838,980 | 0 |
+| `super.img` | 7,516,192,768 | 7,516,192,768 | 0 |
+| `super_empty.img` | 5,488 | 5,488 | 0 |
+| `system.img` | 647,217,152 | 643,211,264 | -4,005,888 |
+| `system_dlkm.img` | 6,991,872 | 6,991,872 | 0 |
+| `system_ext.img` | 171,192,320 | 171,192,320 | 0 |
+| `system_other.img` | 720,896 | 720,896 | 0 |
+| `userdata.img` | 2,568,492 | 2,568,492 | 0 |
+| `vbmeta.img` | 65,536 | 65,536 | 0 |
+| `vbmeta_system.img` | 65,536 | 65,536 | 0 |
+| `vbmeta_system_dlkm.img` | 65,536 | 65,536 | 0 |
+| `vbmeta_vendor_dlkm.img` | 65,536 | 65,536 | 0 |
+| `vendor-bootconfig.img` | 221 | 221 | 0 |
+| `vendor.img` | 146,694,144 | 146,694,144 | 0 |
+| `vendor_boot-debug.img` | 18,184,192 | 18,184,192 | 0 |
+| `vendor_boot-test-harness.img` | 18,184,192 | 18,184,192 | 0 |
+| `vendor_boot.img` | 67,108,864 | 67,108,864 | 0 |
+| `vendor_dlkm.img` | 1,060,864 | 1,060,864 | 0 |
+| `vendor_ramdisk-debug.img` | 18,171,913 | 18,171,914 | 1 |
+| `vendor_ramdisk-test-harness.img` | 18,172,297 | 18,172,298 | 1 |
+| `vendor_ramdisk.img` | 17,919,495 | 17,919,496 | 1 |
+
+### JobScheduler and AlarmManager
+
+`before/jobs` registered 35 jobs, including `android/com.android.server.camera.CameraStatsJobService` (UID 1000, job `13254266` / `0xCA3E7A`, idle, delayed). `init_droidless_settings.sh` checks for this job and cancels just `-u 0 android 13254266` at boot. It logs a cancellation failure. This is not a camera service stop or a permanent scheduler ban. The previous user-0 DiskStats rule remains (`1145656139`, `enable_diskstats_logging=0`). Both IDs were absent at the live recheck; Watchlist job `882313` still returned `waiting`.
+
+`settled/jobs` registered 37 jobs, including BinaryTransparency measurement, a download media scan and an extra safety-label job. The camera job was absent. The namespaced `HEALTH_CONNECT_DAILY_JOB` was left intact (ID 145932194 → 122672571), as were storage, ART, privacy, watchlist and network maintenance. The snapshots measure registrations, not executions or a net reduction in jobs.
+
+`before/alarm` and `settled/alarm` each list 14 pending alarms; their separate per-UID summaries are `[1000:6, 1002:1]` and `[1000:9, 1002:1]`. Tags cover network statistics, clock/date, JobScheduler delay/deadline/flexibility, Settings battery refresh, PowerStats, Bluetooth metrics, Wi-Fi health, graphics statistics, keepalive tracking, usage prediction and notification expiry. No global alarm or job cancellation was applied.
+
+### Memory and task samples
+
+Both snapshots focused unlocked QuickstepLauncher. Uptime differed (6,440.60 vs 1,234.61 s), so the **+35,752 kB** in MemAvailable is descriptive, not evidence of a repeatable RAM gain. The HOME count was 370 → 372 using `ps -A | wc -l` including the header, distinct from the later selftest's 373. zram `mem_used_total` rose 22,646,784 → 23,932,928 B. Below, each block starts with round, boot-completed flag, `/proc/uptime`, `/proc/loadavg`, process-list line count and the full `/sys/block/zram0/mm_stat` row, followed by `/proc/meminfo` and window focus.
+
+#### Round 17 — before/home
+
+```text
+17
+1
+6440.60 24749.13
+0.24 0.15 0.10 1/1280 28623
+370
+63799296 20261772 22646784        0 30691328      280     1626      218      484
+MemTotal:        3029788 kB
+MemFree:          185292 kB
+MemAvailable:    1920788 kB
+Buffers:            8352 kB
+Cached:          1925704 kB
+SwapCached:            0 kB
+Active:          1577916 kB
+Inactive:         892668 kB
+Active(anon):     593632 kB
+Inactive(anon):     2652 kB
+Active(file):     984284 kB
+Inactive(file):   890016 kB
+Unevictable:       52300 kB
+Mlocked:            4124 kB
+SwapTotal:       2272336 kB
+SwapFree:        2209616 kB
+Dirty:              6108 kB
+Writeback:             0 kB
+AnonPages:        588880 kB
+Mapped:           733184 kB
+Shmem:             56660 kB
+KReclaimable:      36076 kB
+Slab:             158864 kB
+SReclaimable:      36076 kB
+SUnreclaim:       122788 kB
+KernelStack:       20584 kB
+PageTables:        48332 kB
+SecPageTables:         0 kB
+NFS_Unstable:          0 kB
+Bounce:                0 kB
+WritebackTmp:          0 kB
+CommitLimit:     3787228 kB
+Committed_AS:   53424288 kB
+VmallocTotal:   34359738367 kB
+VmallocUsed:       46004 kB
+VmallocChunk:          0 kB
+Percpu:             5008 kB
+AnonHugePages:         0 kB
+ShmemHugePages:        0 kB
+ShmemPmdMapped:        0 kB
+FileHugePages:         0 kB
+FilePmdMapped:         0 kB
+CmaTotal:              0 kB
+CmaFree:               0 kB
+DirectMap4k:       50724 kB
+DirectMap2M:     3076096 kB
+DirectMap1G:           0 kB
+  mCurrentFocus=Window{cb54360 u0 com.android.launcher3/com.android.launcher3.uioverrides.QuickstepLauncher}
+```
+
+#### Round 18 — settled/home
+
+```text
+18
+1
+1234.61 4631.64
+0.18 0.22 0.21 2/1265 7613
+372
+69382144 22242200 23932928        0 30429184      335     1410      265      426
+MemTotal:        3029788 kB
+MemFree:          163684 kB
+MemAvailable:    1956540 kB
+Buffers:            8380 kB
+Cached:          1982480 kB
+SwapCached:            0 kB
+Active:          1540672 kB
+Inactive:         944828 kB
+Active(anon):     551204 kB
+Inactive(anon):     2644 kB
+Active(file):     989468 kB
+Inactive(file):   942184 kB
+Unevictable:       52300 kB
+Mlocked:            4188 kB
+SwapTotal:       2272336 kB
+SwapFree:        2204240 kB
+Dirty:                48 kB
+Writeback:             0 kB
+AnonPages:        546880 kB
+Mapped:           729576 kB
+Shmem:             56040 kB
+KReclaimable:      36092 kB
+Slab:             158784 kB
+SReclaimable:      36092 kB
+SUnreclaim:       122692 kB
+KernelStack:       20328 kB
+PageTables:        45572 kB
+SecPageTables:         0 kB
+NFS_Unstable:          0 kB
+Bounce:                0 kB
+WritebackTmp:          0 kB
+CommitLimit:     3787228 kB
+Committed_AS:   50870428 kB
+VmallocTotal:   34359738367 kB
+VmallocUsed:       44700 kB
+VmallocChunk:          0 kB
+Percpu:             4976 kB
+AnonHugePages:         0 kB
+ShmemHugePages:        0 kB
+ShmemPmdMapped:        0 kB
+FileHugePages:         0 kB
+FilePmdMapped:         0 kB
+CmaTotal:              0 kB
+CmaFree:               0 kB
+DirectMap4k:       52772 kB
+DirectMap2M:     3074048 kB
+DirectMap1G:           0 kB
+  mCurrentFocus=Window{121508f u0 com.android.launcher3/com.android.launcher3.uioverrides.QuickstepLauncher}
+```
+
+### Customizer and unlocked screenshots
+
+`server.py`, `index.html` and `test_server.py` now support Health Connect backup and paired NFC client/JNI choices. The controller is retained and fixed. The CameraStats and DiskStats entries are fixed boot-policy indicators, not live switches. `python3 -B test_server.py` passed 26 tests. After restart, `droidless-customizer.service` served the checked-in page on `:8090`; `/api/health` returned 106 features. `/api/features` reported `health-connect-backup=false`, `cf-nfc-client=false`, `health-connect-controller=true`, `cf-camera-stats-job=true` and `cf-diskstats-idle-job=true`. No bytecode caches are tracked. Only the shipped payload combination was verified on this boot.
+
+Source mirrors on `main`: [HealthFitness](https://github.com/droidless/android_packages_modules_HealthFitness/commit/8233b664481befd51328c2512acdb8c7c4c12922), [Nfc](https://github.com/droidless/android_packages_apps_Nfc/commit/d04315d26e3a8a72ba1fc4daa2187b3044166b6f), [customizer](https://github.com/droidless/droidless-customizer/commit/f642bcaf7f37d6a2075c3837f5a0907e0913d5cd). Both APEX Blueprint files match their build sources byte-for-byte.
+
+The new 720 × 1280 captures at 09:12 UTC show the unlocked launcher and Settings main page. Both PNGs were visually checked and match the device mirror.
+
+- [Home](screenshots/droidless-realdevice-home.png): 666,304 B, SHA-256 `a8bdbffd35dabbb19a587b0f9f9611040c9d9c57e691156d043abebc0ec2cca8`.
+- [Settings](screenshots/droidless-realdevice-settings.png): 90,605 B, SHA-256 `d0cbb71b829a71dd3c62dc911101de0bbf5a54da5fc94df4326461f17b1fb434`.
+
+### Settled verification output
+
+The raw outputs are in `settled/`; only trailing whitespace is stripped below.
+
+#### bin/droidless-selftest.sh — exit 0, stderr 0 B
+
+```text
+droidless-selftest: serial=0.0.0.0:6520
+  [PASS] boot_completed                     sys.boot_completed=1
+  [PASS] ab_slot                            ro.boot.slot_suffix=_a
+  [PASS] avb_state                          verifiedbootstate=orange
+  [PASS] super_dynamic                      dynamic_partitions=true, super present
+  [PASS] bootloader_unlocked                ro.boot.flash.locked=0
+  [PASS] ab_partitions                      vbmeta_a/b + boot_a/b present
+  [PASS] uboot                              kernel.log: U-Boot 2024.01-g3494261ec900-ab11954557
+  [PASS] fatal_exceptions                   0 FATAL EXCEPTION in crash buffer
+  [PASS] idle_load                          loadavg1=0.18 (<0.5)
+  [PASS] task_count                         tasks=373 (<385)
+  [PASS] bloat_absent                       10 stripped packages absent
+  [PASS] essential_apps                     10 essential packages present
+  [PASS] stripped_binaries                  10 userdebug tools absent
+  [PASS] media_trimmed                      ringtones=1 (<=3 kept)
+  [PASS] vndk_trimmed                       no com.android.vndk.v3x.apex on /system_ext
+  [PASS] statsd_apex                        com.android.os.statsd APEX mounted
+  [PASS] bluetooth_kept                     com.android.bluetooth present (BT HAL)
+  [PASS] codename                           ro.build.version.codename=VanillaIceCream
+  [PASS] round_marker                       ro.droidless.round=18 (>=13)
+  [PASS] auto_settings                      wifi_scan_always_enabled=0 captive_portal_mode=0
+  [PASS] selinux_boot_audit                 kernel.log: 0 SELinux permission check failed
+  [PASS] ui_defaults                        animations=0.5x, window blur off
+  [PASS] background_defaults                location off (u0), open network notifications off
+  [PASS] radio_features                     Bluetooth retained, NFC and UWB not advertised
+  [PASS] camera_variant                     standard provider only, no fastscenecycle
+  [PASS] customizer_tests                   customizer/test_server.py OK
+  ---- 26/26 passed, 0 failed ----
+```
+
+#### bin/droidless-devcheck.sh — exit 0, stderr 0 B
+
+```text
+================ droidless-devcheck ================
+-- device ---
+product                      droidless
+build                        droidless-v15.0-UNOFFICIAL
+bootloader                   unknown
+boot_completed               1
+
+-- A/B slots ---
+ro.boot.slot_suffix          _a
+bootctl get-number-slots     2
+current slot bootable        1
+ro.boot.flash.locked         0
+bootctl get-current-slot     0
+bootctl get-active-boot-slot 0
+bootctl get-suffix           _a
+is-slot-marked-successful    1
+slots present                a b
+
+-- AVB / verified boot ---
+ro.boot.verifiedbootstate    orange
+ro.boot.vbmeta.digest        6ec574c9435c608ce13f11bcdb095037...
+avbctl get-verity            verity is enabled on slot with suffix _a.
+avbctl get-verification      verification is enabled on slot with suffix _a.
+AVB / current slot           PASS
+vbmeta partition             vbmeta_a
+vbmeta image exists          1
+
+-- partitions (dynamic super) ---
+ro.boot.dynamic_partitions   true
+lpdump logical partitions    product_a,product_b,system_a,system_b,system_ext_a,system_ext_b,system_dlkm_a,system_dlkm_b,odm_a,odm_b,vendor_a,vendor_b,vendor_dlkm_a,vendor_dlkm_b,odm_dlkm_a,odm_dlkm_b
+A/B super layout             PASS
+super device                 lrwxrwxrwx 1 root root 16 2026-12-31 08:56 /dev/block/by-name/super -> /dev/block/vda16
+  by-name (first 24):
+    boot_a
+    boot_b
+    bootconfig
+    frp
+    init_boot_a
+    init_boot_b
+    metadata
+    misc
+    super
+    uboot_env
+    userdata
+    vbmeta
+    vbmeta_a
+    vbmeta_b
+    vbmeta_system_a
+    vbmeta_system_b
+    vbmeta_system_dlkm_a
+    vbmeta_system_dlkm_b
+    vbmeta_vendor_dlkm_a
+    vbmeta_vendor_dlkm_b
+    vda
+    vdb
+    vendor_boot_a
+    vendor_boot_b
+  logical partitions:
+    by-uuid
+    com.android.adbd
+    com.android.adservices
+    com.android.appsearch
+    com.android.art
+    com.android.cellbroadcast
+    com.android.configinfrastructure
+    com.android.conscrypt
+    com.android.crashrecovery
+    com.android.extservices
+    com.android.ipsec
+    com.android.media
+    com.android.media.swcodec
+    com.android.mediaprovider
+    com.android.neuralnetworks
+    com.android.ondevicepersonalization
+    com.android.permission
+    com.android.profiling
+    com.android.resolv
+    com.android.scheduling
+
+-- mounts ---
+    /dev/block/dm-11 on /product type erofs (ro,seclabel,relatime,user_xattr,acl,cache_strategy=readaround)
+    /dev/block/dm-13 on /vendor type erofs (ro,seclabel,relatime,user_xattr,acl,cache_strategy=readaround)
+    /dev/block/dm-96 on /data type f2fs (rw,lazytime,seclabel,nosuid,nodev,noatime,background_gc=on,nogc_merge,discard,discard_unit=block,user_xattr,inline_xattr,acl,inline_data,inline_dentry,flush_merge,barrier,extent_cache,mode=adaptive,active_logs=6,reserve_root=32768,resuid=0,resgid=0,inlinecrypt,alloc_mode=reuse,checkpoint_merge,fsync_mode=posix,compress_algorithm=lz4,compress_log_size=2,compress_mode=fs,memory=normal,errors=continue)
+
+-- fastboot / fastbootd readiness ---
+sys.usb.config               adb
+ro.fastbootd.enable          false
+====================================================
+```
+
+### Round 19 handoff
+
+1. Repeat unlocked HOME samples at matched uptimes and packages on multiple boots. Record early and settled gates separately. Compare actual executions and wakeups over the same idle window, not just registration counts.
+2. Recheck CameraStats after 24 hours and a camera session for re-registration. Do not cancel entire namespaces or assume the Health Connect ID is stable. Keep Bluetooth, security and maintenance dependencies intact.
+3. Exercise restoring the NFC client/JNI pair and Health Connect backup on a separate rebuild before claiming those configurations boot. Keep the controller, classpaths, WebView, native version derivation, camera and Cuttlefish AVB, slots and mount chain. Check new module mirrors and GitHub branch SHAs against the actual build inputs.
