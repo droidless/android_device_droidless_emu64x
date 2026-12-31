@@ -1,0 +1,6 @@
+# CF only: omit the sample HAL APEXes together with their VINTF and feature XMLs.
+com.android.hardware.gnss
+com.android.hardware.secure_element
+SecureElement
+# No online App Links agent on the offline profile. APK verification stays enabled.
+StatementService

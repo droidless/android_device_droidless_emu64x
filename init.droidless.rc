@@ -26,7 +26,6 @@ on late_start
     stop neuralnetworks_hal_service_aidl_sample_limited
     stop neuralnetworks_hal_service_shim_sample
     stop android.hardware.sensors-service.multihal
-    stop android.hardware.gnss-service.example
     stop android.hardware.memtrack-service.example
     stop android.hardware.power-service.example
     # Round 4: extra sample/dev HALs + daemons with no hardware behind them
@@ -48,21 +47,15 @@ on late_start
     stop android.hardware.secretkeeper-service.nonsecure
     stop android.hardware.authgraph-service.nonsecure
     stop android.hardware.confirmationui-service.cuttlefish
-    stop android.hardware.secure_element-service.example
     stop android.hardware.threadnetwork-service
-    stop audio_parameter_parser_service
-    stop android.hardware.audio.effect.service-aidl.example
-    stop android.hardware.audio.service-aidl.example
     stop wificond
     stop android.hardware.wifi-service
     stop nlinterceptor
     stop ot-daemon
     stop ot-rcp
-    stop media.metrics
     stop mediaextractor
     stop mediadrm
     stop cameraserver
-    stop android.hardware.camera.provider@2.7-service-google
     stop drmserver
     stop incidentd
     stop socket_vsock_proxy
@@ -101,6 +94,16 @@ on property:init.svc.mediaextractor=running
 
 on property:init.svc.mediadrm=running
     stop mediadrm
+
+# Use init service IDs, not process titles. Both audio HALs are paired with
+# audioserver through onrestart: stopping either would disrupt audio clients.
+# GNSS and the eSE sample HAL are excluded with their own feature XMLs.
+on property:init.svc.mediametrics=running
+    stop mediametrics
+
+# The camera APEX also starts this service when its ready property changes.
+on property:init.svc.vendor.camera-provider-2-7-google=running
+    stop vendor.camera-provider-2-7-google
 
 on property:init.svc.cameraserver=running
     stop cameraserver
