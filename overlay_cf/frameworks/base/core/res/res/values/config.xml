@@ -27,4 +27,8 @@
     <bool name="config_droidless_enable_translation">false</bool>
     <bool name="config_droidless_enable_serial">false</bool>
     <bool name="config_droidless_enable_print">false</bool>
+    <bool name="config_droidless_enable_ambient_context">false</bool>
+
+    <!-- Keep ExtServices for on-demand clients; do not bind a notification assistant. -->
+    <string name="config_defaultAssistantAccessComponent" translatable="false"></string>
 </resources>
