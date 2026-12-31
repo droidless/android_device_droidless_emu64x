@@ -298,3 +298,8 @@ cuttlefish_overlay_uwb
 # Keep adevice, tracing, bootctl, avbctl and the OpenThread control client.
 start_with_lockagent
 ot-cli-ftd
+
+# Round 15: optional userdebug route diagnostics, not the network stack.
+tracepath
+tracepath6
+traceroute6
