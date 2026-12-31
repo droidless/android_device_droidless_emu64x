@@ -198,12 +198,12 @@ if [ "$CODENAME" = "VanillaIceCream" ]; then
     row "codename" PASS "ro.build.version.codename=VanillaIceCream"
 else row "codename" FAIL "ro.build.version.codename=${CODENAME:-unset}"; fi
 
-# ---------- 10. round 11: round marker, boot settings, kernel audit ----------
+# ---------- 10. round 12: round marker, boot settings, kernel audit ----------
 ROUND="$(sh_dev 'getprop ro.droidless.round')"
 case "$ROUND" in
     ''|*[!0-9]*) row "round_marker" FAIL "ro.droidless.round=${ROUND:-unset} (non-numeric)" ;;
-    *) if [ "$ROUND" -ge 11 ]; then row "round_marker" PASS "ro.droidless.round=$ROUND (>=11)"
-       else row "round_marker" FAIL "ro.droidless.round=$ROUND (<11)"; fi ;;
+    *) if [ "$ROUND" -ge 12 ]; then row "round_marker" PASS "ro.droidless.round=$ROUND (>=12)"
+       else row "round_marker" FAIL "ro.droidless.round=$ROUND (<12)"; fi ;;
 esac
 
 WIFI_SCAN="$(sh_dev 'settings get global wifi_scan_always_enabled')"
@@ -231,9 +231,33 @@ case "$SELINUX_DENY" in
     *) row "selinux_boot_audit" FAIL "$SELINUX_SRC: $SELINUX_DENY SELinux permission check failed" ;;
 esac
 
+# Round 12: check effective runtime state, not just build.prop or settings writes.
+SCALES="$(sh_dev 'for k in window_animation_scale transition_animation_scale animator_duration_scale disable_window_blurs; do settings get global "$k"; done' | paste -sd, -)"
+if [ "$SCALES" = '0.5,0.5,0.5,1' ] && sh_dev 'cmd window disable-blur' | grep -q 'Blur enabled: false'; then
+    row ui_defaults PASS 'animations=0.5x, window blur off'
+else row ui_defaults FAIL "scales,disable_window_blurs=$SCALES or blur active"; fi
+
+LOCATION="$(sh_dev 'cmd location is-location-enabled --user 0')"
+HOTSPOTS="$(sh_dev 'settings get global wifi_networks_available_notification_on')"
+if [ "$LOCATION" = false ] && [ "$HOTSPOTS" = 0 ]; then
+    row background_defaults PASS 'location off (u0), open network notifications off'
+else row background_defaults FAIL "location=$LOCATION, network notifications=$HOTSPOTS"; fi
+
+FEATURES="$(sh_dev 'pm list features')"
+if echo "$FEATURES" | grep -qxF 'feature:android.hardware.bluetooth' &&
+   ! echo "$FEATURES" | grep -Eq '^feature:android\.hardware\.(nfc|uwb)([.=]|$)'; then
+    row radio_features PASS 'Bluetooth retained, NFC and UWB not advertised'
+else row radio_features FAIL 'unexpected hardware feature list'; fi
+
+CAMERA="$(sh_dev 'su 0 ls /vendor/apex')"
+if echo "$CAMERA" | grep -qxF 'com.google.emulated.camera.provider.hal.apex' &&
+   ! echo "$CAMERA" | grep -qxF 'com.google.emulated.camera.provider.hal.fastscenecycle.apex'; then
+    row camera_variant PASS 'standard provider only, no fastscenecycle'
+else row camera_variant FAIL 'expected only standard camera provider'; fi
+
 # ---------- 11. customizer test suite ----------
 if [ -d "$ROOT/customizer" ]; then
-    CUST_OUT="$(cd "$ROOT/customizer" && python3 -m unittest test_server -q 2>&1)"
+    CUST_OUT="$(cd "$ROOT/customizer" && python3 -B -m unittest test_server -q 2>&1)"
     CUST_RC=$?
     if [ "$CUST_RC" -eq 0 ]; then
         row "customizer_tests" PASS "customizer/test_server.py OK"

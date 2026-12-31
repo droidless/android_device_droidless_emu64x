@@ -13,7 +13,9 @@ settings put global device_idle_constants \
 # always-on scanners and wifi wakeup off.
 settings put global wifi_scan_always_enabled 0
 settings put global ble_scan_always_enabled 0
-settings put global location_mode 0
+# Global.location_mode is not the per-user LocationManager switch.
+cmd location set-location-enabled false --user 0
+settings put global wifi_networks_available_notification_on 0
 settings put global wifi_sleep_policy 2
 settings put global wifi_wakeup_enabled 0
 
@@ -46,14 +48,16 @@ settings put secure accessibility_display_inversion_enabled 0
 # this guest (no accounts, no network sync, no radios).
 settings put global auto_time 0
 settings put global auto_time_zone 0
-settings put global wifi_wakeup_enabled 0
-settings put global ble_scan_always_enabled 0
 settings put global network_avoid_bad_wifi 0
 settings put global low_power_trigger_level 0
 settings put global bugreport_in_power_menu 0
 settings put secure screensaver_enabled 0
 settings put secure screensaver_activate_on_sleep 0
 settings put secure screensaver_activate_on_dock 0
+
+# Round 12: avoid software-rendered cross-window blur on SwiftShader.
+# Keep all three 0.5x transitions; do not disable animation callbacks.
+settings put global disable_window_blurs 1
 settings put global animator_duration_scale 0.5
 settings put global transition_animation_scale 0.5
 settings put global window_animation_scale 0.5

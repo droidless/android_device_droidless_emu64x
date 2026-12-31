@@ -1204,3 +1204,90 @@ The earlier post-boot sample failed `task_count` transiently; after settling the
 
 - Bluetooth HAL, ContactsProvider PBAP provider, `com.android.os.statsd` APEX boot-jar membership, Cuttlefish `on fs` / `mount_all` / `vendor/etc/fstab.*`, and `webview.apk` were retained.
 - The required `ro.build.version.release` / `ro.build.version.codename` edit was not made.
+
+
+## Round 12
+
+Round 12 UI, power/background, safe footprint, customizer and device validation. The source documentation is shared verbatim with `repos/android_device_droidless_emu64x/real-device-sim.md`.
+
+### Changes
+
+- Raised `ro.droidless.round` to 12 while retaining the existing `PRODUCT_PRODUCT_PROPERTIES` continuation style and not overriding either Android release or codename properties.
+- Set all three window animation scales to `0.5`, disabled cross-window blur for SwiftShader, kept location disabled through the per-user LocationManager switch, and disabled open-network notifications.
+- Removed the optional `com.google.emulated.camera.provider.hal.fastscenecycle` APEX and Cuttlefish's NFC/UWB overlay modules. Added unavailable NFC/UWB feature declarations for this profile and stopped the runtime NFC/UWB services. The standard camera provider, Bluetooth feature/HAL, ContactsProvider and `com.android.os.statsd` boot-jar APEX remain installed.
+- Updated the customizer to represent locked Round-12 firmware defaults and the new Cuttlefish radio/camera options; expanded tests to cover those options and prevented edits to fixed properties.
+
+### Build and boot
+
+- Build command used the required `systemd-run --unit=droidless-cf-build --uid=system --gid=system` identity. `logs/build-cuttlefish.exit` contains `BUILD_EXIT=0`.
+- Launched Cuttlefish under the required `systemd-run --unit=droidless-cvd --collect --uid=system --gid=system --property=MemoryMax=infinity --property="SupplementaryGroups=kvm cvdnetwork"` configuration; `droidless-cvd` remains active.
+- Device `0.0.0.0:6520`: `sys.boot_completed=1`, `ro.droidless.round=12`, SDK 35, slot `_a`, two A/B slots, dynamic super present, `ro.boot.flash.locked=0`, AVB verity and verification enabled, verified boot state `orange`, vbmeta digest `d4997f2aa52767b0d7502af79eab67003667802e333853c5e772bbce3daa068e`.
+- U-Boot 2024.01 (`U-Boot 2024.01-g3494261ec900-ab11954557`) is present in the captured kernel boot log. Devcheck confirmed `vbmeta_a`, mounted `/product` and `/vendor`, and mounted logical APEX partitions. Cuttlefish reports its bootloader name as `unknown`; no separate host U-Boot bootloader readback is exposed by the guest.
+- Fresh event-log milestones: `boot_progress_start=15930 ms`, preload start/end `16473/17010 ms`, system run `17281 ms`, Package Manager ready `26034 ms`, Activity Manager ready `27916 ms`, screen enable `28720 ms`, boot animation done `29293 ms`. Round-11 baseline boot-animation completion was `22686 ms`; Round 12 was `6607 ms` later.
+- After settling, self-test passed **26/26**, exit status 0, with `tasks=365 (<385)`, load average 0.15 and zero fatal exceptions. `droidless-devcheck.sh` ran successfully; it prints a guest `avbctl` footer error (`Error loading footer from partition 'boot_a'`) even though separate `get-verity` and `get-verification` checks both positively report enabled. Boot verification is evidenced by `verifiedbootstate=orange`, the booted vbmeta digest, active slot and successful AVB reads, not that footer-helper line.
+- Live effective UI/background reads: animation scales `0.5,0.5,0.5`, blur disabled (`cmd window disable-blur` reports false), user-0 location off, open-network notifications `0`, and automatic sync `u0=false`.
+- The live runtime reports `ro.build.version.release=14`, `ro.build.version.codename=VanillaIceCream`, and SDK `35`. No release/codename override was made. Treat the Android 15 release-label discrepancy as unresolved; do not claim the runtime release property is 15.
+
+### Before / after evidence
+
+Standalone image byte counts are recorded from the captured inventory files below. `super.img` in `images-built` is the compact partition-allocation input; `images` records the fixed-size 7,516,192,768-byte Cuttlefish disk image.
+
+| Image | Round-11 baseline | Round-12 built | Delta |
+|---|---:|---:|---:|
+| `super.img` fixed Cuttlefish disk | 7,516,192,768 | 7,516,192,768 | 0 |
+| `super.img` compact build allocation input | not recorded | 1,119,634,184 | n/a |
+| `system.img` | 630,140,928 | 630,140,928 | 0 |
+| `system_ext.img` | 171,192,320 | 171,192,320 | 0 |
+| `product.img` | 166,039,552 | 166,027,264 | -12,288 |
+| `vendor.img` | 152,993,792 | 146,694,144 | -6,299,648 |
+
+Round-11 quick metrics sample: `ps -A | wc -l`=371 rows; summed RSS=4,346,048 KB; `MemFree=151,144 KB`, `MemAvailable=1,922,432 KB`, CPU `3.1% TOTAL`. The separate baseline `ps -A -o PID,RSS,NAME` snapshot contains 368 process lines and sums to 4,341,580 KB. Round-12 launcher metrics sample: `ps -A | wc -l`=369 rows; summed RSS=4,223,364 KB; `MemFree=160,036 KB`, `MemAvailable=1,908,112 KB`, CPU `3.7% TOTAL`. This sample's summed RSS is 122,684 KB (2.8%) below the baseline metrics sample, while `MemAvailable` is 14,320 KB lower. These samples are taken at different times; RSS is not physical-memory usage and CPU samples cover different idle intervals. A separate nearby Round-12 process snapshot contains 366 process lines and sums to 4,237,220 KB. The final publication-time self-test separately reported 365 tasks and load average 0.15. Raw snapshots are in `audit/r12/before/` and `audit/r12/after/launcher/`.
+
+The previous quick Round-12 capture also measured 369 process rows / 368 tasks, RSS 4,223,364 KB and boot ID `68fa9fc6-7d42-4a21-8b05-9c26d1ec8d0f`; the final publication-time self-test freshly reported 365 tasks and 0.15 load. Exact snapshots are preserved in `audit/r12/before/` and `audit/r12/after/`.
+
+### Self-test output
+
+```text
+droidless-selftest: serial=0.0.0.0:6520
+  [PASS] boot_completed                     sys.boot_completed=1
+  [PASS] ab_slot                            ro.boot.slot_suffix=_a
+  [PASS] avb_state                          verifiedbootstate=orange
+  [PASS] super_dynamic                      dynamic_partitions=true, super present
+  [PASS] bootloader_unlocked                ro.boot.flash.locked=0
+  [PASS] ab_partitions                      vbmeta_a/b + boot_a/b present
+  [PASS] uboot                              kernel.log: U-Boot 2024.01-g3494261ec900-ab11954557
+  [PASS] fatal_exceptions                   0 FATAL EXCEPTION in crash buffer
+  [PASS] idle_load                          loadavg1=0.15 (<0.5)
+  [PASS] task_count                         tasks=365 (<385)
+  [PASS] bloat_absent                       10 stripped packages absent
+  [PASS] essential_apps                     10 essential packages present
+  [PASS] stripped_binaries                  8 diagnostic binaries absent
+  [PASS] media_trimmed                      ringtones=1 (<=3 kept)
+  [PASS] vndk_trimmed                       no com.android.vndk.v3x.apex on /system_ext
+  [PASS] statsd_apex                        com.android.os.statsd APEX mounted
+  [PASS] bluetooth_kept                     com.android.bluetooth present (BT HAL)
+  [PASS] codename                           ro.build.version.codename=VanillaIceCream
+  [PASS] round_marker                       ro.droidless.round=12 (>=12)
+  [PASS] auto_settings                      wifi_scan_always_enabled=0 captive_portal_mode=0
+  [PASS] selinux_boot_audit                 kernel.log: 0 SELinux permission check failed
+  [PASS] ui_defaults                        animations=0.5x, window blur off
+  [PASS] background_defaults                location off (u0), open network notifications off
+  [PASS] radio_features                     Bluetooth retained, NFC and UWB not advertised
+  [PASS] camera_variant                     standard provider only, no fastscenecycle
+  [PASS] customizer_tests                   customizer/test_server.py OK
+  ---- 26/26 passed, 0 failed ----
+```
+
+### Customizer and screenshots
+
+`python3 -B test_server.py` passed **16 tests**. `droidless-customizer.service` is active and `/api/health` returned `{"ok": true, "features": 93}`. `__pycache__` is excluded from the customizer commit.
+
+Fresh, unlocked launcher and Settings screen captures are both 720×1280. `screenshots/droidless-realdevice-home.png`: 666,470 bytes; `screenshots/droidless-realdevice-settings.png`: 90,749 bytes. Identical copies are under `repos/android_device_droidless_emu64x/screenshots/`; SHA-256 values: home `9f036df87c2a65616ff8063fafdeba13027941f59663e5a272a3e8be48bd6919`, Settings `e01afd599b0af390c433cb36c92e516faab4d5610980faf072607c6b9caea214`.
+
+### Round-13 handoff
+
+- Resolve why this SDK-35 `VanillaIceCream` runtime still reads release `14` while preserving `ro.build.version.codename=REL` and AOSP's derived-classpath requirements; establish the product-correct source of the release property before any change.
+- Profile the slower 29,293 ms boot-animation milestone against the 22,686 ms baseline, isolating Package Manager timing and first-stage image mount time before further cuts.
+- Re-sample idle CPU and `/proc/meminfo` after matched settle intervals. Do not interpret RSS-sum decreases as physical-memory gains.
+- Keep the standard camera provider, Bluetooth and Contacts/PBAP, statsd boot-jar membership, WebView, and Cuttlefish `on fs` / `mount_all` / `vendor/etc/fstab.*` intact. Keep current NFC/UWB stops unless a measured Cuttlefish feature requires the absent radios.
+- Continue running both the settled self-test and devcheck, and report devcheck's `avbctl` boot-footer warning separately from the successful live AVB state reads.

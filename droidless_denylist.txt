@@ -286,3 +286,9 @@ strace
 tombstone_producer
 aidl_lazy_test_server
 aidl_lazy_cb_test_server
+
+# Round 12: stock camera provider selected by ro.boot.vendor.apex.* stays.
+# No scene cycling test or NFC/UWB resource overrides on this profile.
+com.google.emulated.camera.provider.hal.fastscenecycle
+cuttlefish_overlay_nfc
+cuttlefish_overlay_uwb

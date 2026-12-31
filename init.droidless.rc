@@ -50,7 +50,6 @@ on late_start
     stop android.hardware.confirmationui-service.cuttlefish
     stop android.hardware.secure_element-service.example
     stop android.hardware.threadnetwork-service
-    stop android.hardware.nfc-service.cuttlefish
     stop audio_parameter_parser_service
     stop android.hardware.audio.effect.service-aidl.example
     stop android.hardware.audio.service-aidl.example
@@ -118,7 +117,7 @@ on property:init.svc.neuralnetworks_hal_service_aidl_sample_limited=running
 on property:init.svc.neuralnetworks_hal_service_shim_sample=running
     stop neuralnetworks_hal_service_shim_sample
 # --- round 5: additional boot-time power/wake sources stopped at late_start ---
-# nfc_hal_service: no NFC hardware on this guest (was restarting in a loop).
+# The NFC and UWB unavailable-feature declarations also gate client startup.
 # mdnsd: multicast-DNS discovery daemon; no mDNS peers on this bench.
 on late_start
     stop nfc_hal_service

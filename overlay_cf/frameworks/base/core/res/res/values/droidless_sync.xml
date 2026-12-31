@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- SyncStorageEngine uses this only until the user makes a choice. -->
+    <bool name="config_syncstorageengine_masterSyncAutomatically">false</bool>
+</resources>
