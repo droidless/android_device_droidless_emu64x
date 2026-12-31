@@ -1441,3 +1441,133 @@ Repeat boot `99369c38-7f3c-465a-b007-19a7d031d990`, PID 802: 24/26 then 25/26 wh
 - Keep the versioned OAT parser regression cases and devcheck's `su 0`-only debug path. Continue preserving AVB/A-B, Bluetooth, PBAP contacts, statsd boot jars, WebView, standard camera provider, first-stage mounts and fstab.
 - Keep `VanillaIceCream`/SDK 35 as-is; do not force `ro.build.version.release=15` or `ro.build.version.codename=REL` without resolving `derive_classpath` behavior.
 - Fastboot flashing/recovery/slot switching remain untested.
+
+## Round 15 — U-Boot fastboot and Virtual A/B (2026-12-31 UTC)
+
+### Build and measured footprint
+
+`droidless_cf_x86_64_phone-trunk_staging-userdebug`, VanillaIceCream / SDK 35. Built as system:system with `systemd-run --unit=droidless-cf-build --uid=system --gid=system`; `logs/build-cuttlefish.exit`: `BUILD_EXIT=0` (05:50 build log). Started `droidless-cvd` as system:system with `MemoryMax=infinity` and `SupplementaryGroups=kvm cvdnetwork`. The only product property edit changes the existing `PRODUCT_PRODUCT_PROPERTIES` round marker to 15. No platform release, codename, init, fstab, HAL, camera, WebView, ContactsProvider or APEX change. The statsd APEX remains mounted and init.svc.statsd is stopped.
+
+The pre-build scan found large /system APEX and framework trees (176996 and 152044 KiB visible to shell), Settings/SystemUI/Quickstep on system_ext, LatinIME (13084 KiB directory) and Contacts (7816 KiB) on product beyond WebView, and Vulkan and audio APEXes on vendor (41344 and 10224 KiB). Kept them for compatibility. Removed only userdebug `tracepath`, `tracepath6` and `traceroute6` through the shared module denylist. Verified all three files before and their absence after. The shared denylist can also affect the emulator target, which was not built here. These were shell commands, not daemons. No runtime savings claimed.
+
+| Measurement | Round 14 live baseline | Round 15 after continue |
+|---|---:|---:|
+| system.img bytes | 662040576 | 662016000 |
+| system_ext.img bytes | 171192320 | 171192320 |
+| product.img bytes | 166027264 | 166027264 |
+| vendor.img bytes | 146694144 | 146694144 |
+| super.img logical bytes | 7516192768 | 7516192768 |
+| /system KiB, su 0 du -sk | 636800 | 636776 |
+| /system_ext KiB | 164120 | 164120 |
+| /product KiB | 159112 | 159112 |
+| /vendor KiB | 141424 | 141424 |
+| pm list packages lines | 90 | 90 |
+| ps -A lines including header | 366 | 381 |
+| MemAvailable kB | 1954796 | 1927696 |
+
+System image decreased by 24576 bytes (24 KiB). HOME requested for both samples. The previous guest and final boot were not age matched; process and RAM readings are snapshots, not evidence of a speedup. Final metrics at 562.03 s uptime, Quickstep focused, boot ID `3b496b26-fd6e-4297-8928-872d83c32122`, system_server 782 unchanged since boot completion. `sys.boot_completed=1`, `ro.droidless.round=15`, zero `FATAL EXCEPTION` matches in all logcat buffers.
+
+### Non-destructive fastboot path
+
+`cf-host/bin/fastboot` 35.0.1-eng.system.00000000.000000. After `adb reboot bootloader`, the shared 6520 proxy changed modes but its fastboot target referenced missing `cvd-ebr`. Localhost TCP reset, bounded probes timed out (124). U-Boot logged the guest link-local address. Direct Ethernet tap TCP 5554 succeeded. No host network changes, flash, erase, AVB changes or set_active. Enter and leave bootloader explicitly; the standalone checker only issues getvar. The endpoint below is instance-specific.
+
+```sh
+export FASTBOOT="$PWD/cf-host/bin/fastboot"
+export FASTBOOT_SERIAL='tcp:[fe80::21a:11ff:fee1:cf00%cvd-etap-01]:5554'
+bin/droidless-devcheck.sh --bootloader
+timeout 7 "$FASTBOOT" -s "$FASTBOOT_SERIAL" continue
+```
+
+Bootloader checker exit 0, stderr 0 bytes. The first parser treated unsupported replies as invalid because this fastboot client can return zero with a remote FAILED message. The corrected parser was re-tested in U-Boot. Actual output followed by continue:
+
+```text
+current-slot: a
+is-userspace: no
+slot-count: unsupported (Variable not implemented)
+unlocked: unsupported (Variable not implemented)
+is-logical:system_a: unsupported (Variable not implemented)
+is-logical:system_b: unsupported (Variable not implemented)
+Resuming boot                                      OKAY [  0.000s]
+Finished. Total time: 0.000s
+```
+
+Android returned normally. `bootctl` reported two boot slots: current/active 0 (_a), bootable 1 and successful 1. Slot 1 (_b) bootable flag 1 (exit 0), successful 0 (exit 70). This does not establish that B can boot. `lpdump --slot=0`: virtual_ab_device, metadata v10.2, three metadata slots (not boot slots), 16 logical entries. system_a spans sectors 0..1292999; system_b only 0..1407. product_b, system_ext_b and vendor_b have no extents. Devcheck verifies paired names, not inactive image completeness. Android reports unlocked/orange separately from enabled verity and verification flags. U-Boot did not answer the lock variable.
+
+### Settled checks
+
+At least 120 s after boot completion. Earlier samples across boots: 25/26 at 420, 423 and 388 tasks; 24/26 at 386 with load 0.50; 25/26 at 386 with load 0.33. Unchanged test thresholds. Final settled selftest exit 0, zero stderr:
+
+```text
+droidless-selftest: serial=0.0.0.0:6520
+  [PASS] boot_completed                     sys.boot_completed=1
+  [PASS] ab_slot                            ro.boot.slot_suffix=_a
+  [PASS] avb_state                          verifiedbootstate=orange
+  [PASS] super_dynamic                      dynamic_partitions=true, super present
+  [PASS] bootloader_unlocked                ro.boot.flash.locked=0
+  [PASS] ab_partitions                      vbmeta_a/b + boot_a/b present
+  [PASS] uboot                              kernel.log: U-Boot 2024.01-g3494261ec900-ab11954557
+  [PASS] fatal_exceptions                   0 FATAL EXCEPTION in crash buffer
+  [PASS] idle_load                          loadavg1=0.30 (<0.5)
+  [PASS] task_count                         tasks=382 (<385)
+  [PASS] bloat_absent                       10 stripped packages absent
+  [PASS] essential_apps                     10 essential packages present
+  [PASS] stripped_binaries                  8 diagnostic binaries absent
+  [PASS] media_trimmed                      ringtones=1 (<=3 kept)
+  [PASS] vndk_trimmed                       no com.android.vndk.v3x.apex on /system_ext
+  [PASS] statsd_apex                        com.android.os.statsd APEX mounted
+  [PASS] bluetooth_kept                     com.android.bluetooth present (BT HAL)
+  [PASS] codename                           ro.build.version.codename=VanillaIceCream
+  [PASS] round_marker                       ro.droidless.round=15 (>=13)
+  [PASS] auto_settings                      wifi_scan_always_enabled=0 captive_portal_mode=0
+  [PASS] selinux_boot_audit                 kernel.log: 0 SELinux permission check failed
+  [PASS] ui_defaults                        animations=0.5x, window blur off
+  [PASS] background_defaults                location off (u0), open network notifications off
+  [PASS] radio_features                     Bluetooth retained, NFC and UWB not advertised
+  [PASS] camera_variant                     standard provider only, no fastscenecycle
+  [PASS] customizer_tests                   customizer/test_server.py OK
+  ---- 26/26 passed, 0 failed ----
+```
+
+Devcheck normal, `--json` and `--fastboot` exited 0 with zero stderr. JSON healthy=true. The normal Android mode is separate from the standalone TCP bootloader mode. Normal output through the super check:
+
+```text
+================ droidless-devcheck ================
+-- device ---
+product                      droidless
+build                        droidless-v15.0-UNOFFICIAL
+bootloader                   unknown
+boot_completed               1
+
+-- A/B slots ---
+ro.boot.slot_suffix          _a
+bootctl get-number-slots     2
+current slot bootable        1
+ro.boot.flash.locked         0
+bootctl get-current-slot     0
+bootctl get-active-boot-slot 0
+bootctl get-suffix           _a
+is-slot-marked-successful    1
+slots present                a b
+
+-- AVB / verified boot ---
+ro.boot.verifiedbootstate    orange
+ro.boot.vbmeta.digest        da5a0baff7635957ab6b7e94651edffb...
+avbctl get-verity            verity is enabled on slot with suffix _a.
+avbctl get-verification      verification is enabled on slot with suffix _a.
+AVB / current slot           PASS
+vbmeta partition             vbmeta_a
+vbmeta image exists          1
+
+-- partitions (dynamic super) ---
+ro.boot.dynamic_partitions   true
+lpdump logical partitions    product_a,product_b,system_a,system_b,system_ext_a,system_ext_b,system_dlkm_a,system_dlkm_b,odm_a,odm_b,vendor_a,vendor_b,vendor_dlkm_a,vendor_dlkm_b,odm_dlkm_a,odm_dlkm_b
+A/B super layout             PASS
+super device                 lrwxrwxrwx 1 root root 16 2026-12-31 05:18 /dev/block/by-name/super -> /dev/block/vda16
+```
+
+Host evidence: `/var/lib/vz/droidless/audit/r15/` (including earlier samples, final-metrics.txt, slots.txt, lpdump.txt, bootloader.txt, continue.txt and full devcheck outputs). The installed devcheck and repository tool are byte-identical. Customizer `5c364bf7dfa1bc4d7b5be35f4289cd7bd993040d`: three independent Connectivity switches, all off in the live catalog. `python3 -B test_server.py` passed 20 tests. Restarted droidless-customizer.service and verified Round 15 on :8090. Unlocked 720x1280 screenshots in `screenshots/droidless-realdevice-home.png` and `screenshots/droidless-realdevice-settings.png` were visually checked and mirrored with device commit `a002a0805e1a3a609ecc6bb9ccfa13952be57db5`.
+
+### Round-16 handoff
+
+- Check proxy interface selection against the actual Cuttlefish Ethernet topology. Preserve the direct tap fallback. Fastbootd, recovery, flashing and slot switching are untested. Do not switch to B based on metadata flags alone; use a disposable instance with a complete rollback image for write tests.
+- Compare paired boots at matched uptime and HOME focus, preserving early samples. Keep the boot-critical components and existing task/load gates. Do not count optional CLI removals as daemon savings.
