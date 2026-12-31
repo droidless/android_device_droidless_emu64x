@@ -60,6 +60,15 @@ settings put secure screensaver_enabled 0
 settings put secure screensaver_activate_on_sleep 0
 settings put secure screensaver_activate_on_dock 0
 
+# Round 17: no per-app storage survey on this disposable CF image.
+# DiskStatsLoggingService checks the setting only when it runs. Also drop
+# its daily idle+charging job (0x4449534b), never the whole android queue.
+settings put global enable_diskstats_logging 0
+if cmd jobscheduler get-job-state -u 0 android 1145656139 >/dev/null 2>&1; then
+    cmd jobscheduler cancel -u 0 android 1145656139 >/dev/null ||
+        log -t init_droidless_settings -p w 'diskstats job cancellation failed'
+fi
+
 # Round 12: avoid software-rendered cross-window blur on SwiftShader.
 # Keep all three 0.5x transitions; do not disable animation callbacks.
 settings put global disable_window_blurs 1

@@ -1852,3 +1852,194 @@ Both fresh unlocked captures showed `isKeyguardShowing=false` and the intended a
 1. Repeat fresh matched HOME boots and compare the system_run → pms_start interval and time to settle. Preserve the two-minute early check and unchanged gates; keep cold and settled results separate.
 2. On a disposable instance, trace Ethernet request matching and IpClient creation before changing DHCP or routing. Check bridge selection for the fastboot proxy independently of working ADB and WebRTC. Preserve the direct tap fallback. Recovery, fastbootd, flashing and slot switching are not validated here.
 3. Preserve native Android version derivation, Bluetooth/ContactsProvider, the statsd APEX boot classpath, camera, WebView and the Cuttlefish AVB, A/B and mount chain. Verify each further trim on a fresh guest, not just in the denylist.
+
+## Round 17
+
+### Result
+
+Round 17 booted a fresh Cuttlefish x86_64 phone image at `ro.droidless.round=17` with `sys.boot_completed=1`. Evidence is saved under `/var/lib/vz/droidless/audit/round17/`.
+
+- **Build:** the native builder exited 0. `/var/lib/vz/droidless/logs/build-cuttlefish.exit` contains `BUILD_EXIT=0`; the build summary is `#### build completed successfully (12:26 (mm:ss)) ####`. `after/current.unit` reports the Cuttlefish unit running as `User=system`, `Group=system`, `SupplementaryGroups=kvm cvdnetwork`; `ActiveState=active`.
+- **Guest:** the live guest returned boot completed `1`, round `17`, codename `VanillaIceCream`, SDK `35`, boot ID `8f0fc2e0-315a-494b-9d94-335701409f36`, `system_server` PID `784`, `init.svc.statsd=stopped`, `enable_diskstats_logging=0`, `Registered 38 jobs`, and zero `FATAL EXCEPTION`, `Fatal signal`, `UnsatisfiedLinkError`, or `ANR in` entries in all log buffers. The customizer service is active, `/api/health` returned `{"ok": true, "features": 104}`, and its served page matched `customizer/index.html`.
+- **Settled checks:** `after/settled.self` is **26/26 PASS, 0 failed**. `after/settled.dev.exit` is `DEVCHECK_EXIT=0`, and `after/settled.dev.err` is 0 bytes. `after/final.logcounts` reports 0 `FATAL EXCEPTION`, 0 `Fatal signal`, and 0 `UnsatisfiedLinkError`; `after/crash.2502` is 0 bytes. Device boot ID is `8f0fc2e0-315a-494b-9d94-335701409f36`, and `system_server` PID is `784`.
+
+### APEX changes and build size evidence
+
+Source edits are in `src/aosp/packages/modules/AdServices/apex/Android.bp` and `src/aosp/packages/modules/OnDevicePersonalization/apex/Android.bp`. Full-file build overlays are mirrored under `repos/android_packages_modules_AdServices/apex/Android.bp` and `repos/android_packages_modules_OnDevicePersonalization/apex/Android.bp`. APEX declarations, manifests, keys, permissions, boot-classpath and systemserver-classpath fragments were preserved.
+
+| APEX | Removed payload | Build artifact: before → after (bytes) |
+|---|---|---:|
+| `com.android.adservices` | `AdServicesApk` and `libtflite_support_classifiers_native` / `libhpke_jni` JNI payloads; retain `SdkSandbox` | `system/apex/com.android.adservices.capex`: 8,536,064 → 573,440 (**−7,962,624**) |
+| `com.android.ondevicepersonalization` | `OnDevicePersonalization` and `FederatedCompute` APKs plus `libfcp_cpp_dep_jni` / `libfcp_hpke_jni` JNI payloads | `system/apex/com.android.ondevicepersonalization.capex`: 6,635,520 → 233,472 (**−6,402,048**) |
+| `com.android.profiling` | None; inspected and retained | `system/apex/com.android.profiling.capex`: 344,064 → 344,064 (unchanged) |
+
+The recorded APEX archive file-size delta is **−14,364,672 B**. `system.img` changed **661,835,776 → 647,217,152 B** (**−14,618,624 B**); `product.img` (166,027,264 B) and `vendor.img` (146,694,144 B) were unchanged. The pre-launch **sparse** `super.img` (1,136,653,076 B) and post-boot **expanded** `super.img` (7,516,192,768 B) are different representations, not a savings delta. Post-boot mounted allocations (`su 0 du -sk`) were AdServices `1,172 KiB`, OnDevicePersonalization `336 KiB`, and Profiling `568 KiB`; these are mounted allocation units, not archive file sizes.
+
+After boot the installed-package filter returned only `package:/apex/com.android.adservices/app/SdkSandbox@AP3A.241105.008/SdkSandbox.apk=com.android.sdksandbox`. `ContactsProvider`, `com.android.webview`, and `/apex/com.android.adservices/etc/` were present. The `com.android.os.statsd` APEX remained mounted while `init.svc.statsd=stopped`. AdServices, SDK sandbox, OnDevicePersonalization, and Profiling framework/service JARs are listed in `after/verified.runtime`; the mounted file inventory is in `after/files`.
+
+### DiskStats job, jobscheduler and alarms
+
+- Round 16 baseline (`before/jobscheduler`): **39 registered jobs**, including Android job ID `1145656139`, `com.android.server.storage.DiskStatsLoggingService`.
+- Round 16 baseline (`before/alarm`): **14 pending alarms**, per-uid `[1000:10, 1002:1]`, next wakeup `+21m44s937ms = 3786983 = 2026-12-31 06:54:13.483`.
+- `src/aosp/device/droidless/init_droidless_settings.sh` sets `enable_diskstats_logging` to `0` and targets only DiskStats job `1145656139` for `android`/user 0 when present. Cancellation failure is logged without aborting boot; there is no blanket android-jobs cancellation.
+- Round 17 (`after/jobs.final`, `after/jobs.2502`): **38 registered jobs**, no `DiskStatsLoggingService` reference, and the global setting reads `0`. `after/final.identity` shows the job state as `unknown(1000/jid1145656139)`. The final alarm dump has **14 pending alarms** and per-uid `[1000:8, 1002:1]`; next wakeup is `2026-12-31 08:00:00.000` (`+28m15s158ms` in the captured dump).
+
+### Memory, zram, task count
+
+| Measurement | Round 16 before (`before/home`) | Round 17 paired (`after/home.2502`) |
+|---|---:|---:|
+| Guest uptime | 2,502.36 / 9,534.54 s | 2,502.11 / 9,525.68 s |
+| `MemTotal` | 3,029,784 kB | 3,029,788 kB |
+| `MemFree` | 135,312 kB | 224,404 kB |
+| `MemAvailable` | 1,930,896 kB | 1,955,072 kB |
+| `zram0/mm_stat` orig / compr / memused | 68,694,016 / 22,155,272 / 25,726,976 | 68,620,288 / 22,204,024 / 23,908,352 |
+| `ps -A` task count | 367 | 368 |
+| Load average | 0.24 0.19 0.18 | 0.19 0.20 0.18 |
+| Focus | QuickstepLauncher, unlocked | QuickstepLauncher, unlocked |
+
+The source-tree measurements show `MemAvailable` 24,176 kB higher, `ps -A` task count +1, zram compressed payload 48,752 B higher and zram memory in use 1,818,624 B lower in the paired Round 17 sample. These are single live samples, not a controlled benchmark. The full Round 17 zram row is `68620288 22204024 23908352 0 30691328 338 1626 278 428`.
+
+### Customizer, screenshots and validation
+
+- `customizer/server.py`, `index.html`, and `test_server.py` add a strict literal payload parser/editor for the two APEX `apps`/`jni_libs` arrays, protect `SdkSandbox` and boot-critical entries, and expose a read-only DiskStats source indicator. `python3 -B test_server.py` completed with **25 tests, OK**. `node --check` passed on the inline client script. The customizer service is active; `/api/health` returned **104 features**. `/api/features` reported the three trimmed APEX payload states, `sdk-sandbox` fixed/checked, and the fixed DiskStats indicator. No `__pycache__` is tracked or staged.
+- Six supported literal APEX combinations (2 AdServices × 4 ODP) round-tripped in the parser and parsed with `bpfmt` exit code 0. Generated one-line arrays can produce formatting suggestions under `bpfmt -d`; actual source Blueprints pass formatting checks. Only the default Round 17 image was built and boot-tested; other combinations were parser-tested only.
+
+#### Settled selftest stdout
+
+```text
+droidless-selftest: serial=0.0.0.0:6520
+  [PASS] boot_completed                     sys.boot_completed=1
+  [PASS] ab_slot                            ro.boot.slot_suffix=_a
+  [PASS] avb_state                           verifiedbootstate=orange
+  [PASS] super_dynamic                      dynamic_partitions=true, super present
+  [PASS] bootloader_unlocked                ro.boot.flash.locked=0
+  [PASS] ab_partitions                      vbmeta_a/b + boot_a/b present
+  [PASS] uboot                              kernel.log: U-Boot 2024.01-g3494261ec900-ab11954557
+  [PASS] fatal_exceptions                   0 FATAL EXCEPTION in crash buffer
+  [PASS] idle_load                          loadavg1=0.08 (<0.5)
+  [PASS] task_count                         tasks=368 (<385)
+  [PASS] bloat_absent                       10 stripped packages absent
+  [PASS] essential_apps                     10 essential packages present
+  [PASS] stripped_binaries                  10 userdebug tools absent
+  [PASS] media_trimmed                      ringtones=1 (<=3 kept)
+  [PASS] vndk_trimmed                       no com.android.vndk.v3x.apex on /system_ext
+  [PASS] statsd_apex                        com.android.os.statsd APEX mounted
+  [PASS] bluetooth_kept                     com.android.bluetooth present (BT HAL)
+  [PASS] codename                           ro.build.version.codename=VanillaIceCream
+  [PASS] round_marker                       ro.droidless.round=17 (>=13)
+  [PASS] auto_settings                      wifi_scan_always_enabled=0 captive_portal_mode=0
+  [PASS] selinux_boot_audit                 kernel.log: 0 SELinux permission check failed
+  [PASS] ui_defaults                        animations=0.5x, window blur off
+  [PASS] background_defaults                location off (u0), open network notifications off
+  [PASS] radio_features                     Bluetooth retained, NFC and UWB not advertised
+  [PASS] camera_variant                     standard provider only, no fastscenecycle
+  [PASS] customizer_tests                   customizer/test_server.py OK
+  ---- 26/26 passed, 0 failed ----
+```
+
+#### Settled devcheck stdout (stderr: 0 bytes)
+
+```text
+================ droidless-devcheck ================
+-- device ---
+product                      droidless
+build                        droidless-v15.0-UNOFFICIAL
+bootloader                   unknown
+boot_completed               1
+
+-- A/B slots ---
+ro.boot.slot_suffix          _a
+bootctl get-number-slots     2
+current slot bootable        1
+ro.boot.flash.locked         0
+bootctl get-current-slot     0
+bootctl get-active-boot-slot 0
+bootctl get-suffix           _a
+is-slot-marked-successful    1
+slots present                a b
+
+-- AVB / verified boot ---
+ro.boot.verifiedbootstate    orange
+ro.boot.vbmeta.digest        f2d7be448ca9ec326f110210668661c7...
+avbctl get-verity            verity is enabled on slot with suffix _a.
+avbctl get-verification      verification is enabled on slot with suffix _a.
+AVB / current slot           PASS
+vbmeta partition             vbmeta_a
+vbmeta image exists          1
+
+-- partitions (dynamic super) ---
+ro.boot.dynamic_partitions   true
+lpdump logical partitions    product_a,product_b,system_a,system_b,system_ext_a,system_ext_b,system_dlkm_a,system_dlkm_b,odm_a,odm_b,vendor_a,vendor_b,vendor_dlkm_a,vendor_dlkm_b,odm_dlkm_a,odm_dlkm_b
+A/B super layout             PASS
+super device                 lrwxrwxrwx 1 root root 16 2026-12-31 06:50 /dev/block/by-name/super -> /dev/block/vda16
+  by-name (first 24):
+    boot_a
+    boot_b
+    bootconfig
+    frp
+    init_boot_a
+    init_boot_b
+    metadata
+    misc
+    super
+    uboot_env
+    userdata
+    vbmeta
+    vbmeta_a
+    vbmeta_b
+    vbmeta_system_a
+    vbmeta_system_b
+    vbmeta_system_dlkm_a
+    vbmeta_system_dlkm_b
+    vbmeta_vendor_dlkm_a
+    vbmeta_vendor_dlkm_b
+    vda
+    vdb
+    vendor_boot_a
+    vendor_boot_b
+  logical partitions:
+    by-uuid
+    com.android.adbd
+    com.android.adservices
+    com.android.appsearch
+    com.android.art
+    com.android.cellbroadcast
+    com.android.configinfrastructure
+    com.android.conscrypt
+    com.android.crashrecovery
+    com.android.extservices
+    com.android.ipsec
+    com.android.media
+    com.android.media.swcodec
+    com.android.mediaprovider
+    com.android.neuralnetworks
+    com.android.ondevicepersonalization
+    com.android.permission
+    com.android.profiling
+    com.android.resolv
+    com.android.scheduling
+
+-- mounts ---
+    /dev/block/dm-11 on /product type erofs (ro,seclabel,relatime,user_xattr,acl,cache_strategy=readaround)
+    /dev/block/dm-13 on /vendor type erofs (ro,seclabel,relatime,user_xattr,acl,cache_strategy=readaround)
+    /dev/block/dm-96 on /data type f2fs (rw,lazytime,seclabel,nosuid,nodev,noatime,background_gc=on,nogc_merge,discard,discard_unit=block,user_xattr,inline_xattr,acl,inline_data,inline_dentry,flush_merge,barrier,extent_cache,mode=adaptive,active_logs=6,reserve_root=32768,resuid=0,resgid=0,inlinecrypt,alloc_mode=reuse,checkpoint_merge,fsync_mode=posix,compress_algorithm=lz4,compress_log_size=2,compress_mode=fs,memory=normal,errors=continue)
+
+-- fastboot / fastbootd readiness ---
+sys.usb.config               adb
+ro.fastbootd.enable          false
+====================================================
+```
+
+#### Early two-minute check
+
+The initial check was preserved independently. At the early sample, boot was complete and marker 17 was set, but the guest was locked and had 411 tasks while first-boot work was active; two checks failed. A later settled selftest passed all 26 checks. The early output is retained verbatim in `after/early.self` (`after/early.err`: 0 bytes); it is not represented as a clean early pass.
+
+Fresh 720×1280 screenshots were visually inspected as unlocked Home (QuickstepLauncher) and the Settings main screen, then copied to `repos/android_device_droidless_emu64x/screenshots/`. SHA-256: Home `d4050161b694d91c1ace9bc1a1e64b0d7311ed5e40d23ea2a1e7a8ea45206493`; Settings `2dd63a18063c4056b2a82d8663265e89b6d6ef28ead0a9a8384b0db0ab10f200`. The final records after the manual screenshot session show the later lockscreen and are not the screenshot-check records.
+- `init_droidless_settings.sh` passed `sh -n`; the source device files were reconciled to the mirror. Bluetooth, ContactsProvider, WebView, statsd APEX, camera provider, Cuttlefish A/B/AVB and mount chain remain intact.
+
+### Round 18 handoff
+
+1. Repeat a controlled multi-boot comparison at matched guest uptime, unlock state, foreground activity, package state and temperature. Treat the Round 17 memory data as descriptive, not a benchmark.
+2. Attribute each remaining job/alarm before considering a trim. Preserve narrow ID/package targeting; never cancel all Android jobs.
+3. Validate future customizer payload choices with a real rebuild and fresh boot, not just a parser test. Keep the classpaths and dependency-critical `SdkSandbox`/JNI payload behavior, Bluetooth/ContactsProvider, statsd runtime stop, native Android version derivation, WebView/camera and Cuttlefish A/B/AVB/dynamic-partition/mount chain.
+4. Verify remote publication with authenticated `gh api repos/droidless/<repo>/branches/<branch>` reads against local commit IDs; do not infer success from a local tracking ref.
