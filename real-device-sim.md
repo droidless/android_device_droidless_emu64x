@@ -2412,3 +2412,12 @@ ro.fastbootd.enable          false
 1. Repeat unlocked HOME samples at matched uptimes and packages on multiple boots. Record early and settled gates separately. Compare actual executions and wakeups over the same idle window, not just registration counts.
 2. Recheck CameraStats after 24 hours and a camera session for re-registration. Do not cancel entire namespaces or assume the Health Connect ID is stable. Keep Bluetooth, security and maintenance dependencies intact.
 3. Exercise restoring the NFC client/JNI pair and Health Connect backup on a separate rebuild before claiming those configurations boot. Keep the controller, classpaths, WebView, native version derivation, camera and Cuttlefish AVB, slots and mount chain. Check new module mirrors and GitHub branch SHAs against the actual build inputs.
+
+## Round 19
+
+- Gated optional services and their clients together, including the BackgroundInstallControl crash fix.
+- Moved first-boot defaults to SettingsProvider. The customizer exposes 11 API gates separately from package selection.
+- Incremental build: `BUILD_EXIT=0`. Boot completed; Settings and Launcher3 both took focus. No `FATAL EXCEPTION` in the crash buffer; system_server stayed at PID 788.
+- After returning Home: 280 named Binder services; system_server PSS 229,445 kB, Java Heap PSS 26,140 kB, 197 threads.
+- Early task count exceeded the threshold; settled self-test passed 26/26. Devcheck reported slot `_a`, orange boot state, verity and verification enabled. Customizer: 28/28 passed.
+- [Launcher](screenshots/round19-home.png) · [Settings](screenshots/round19-settings.png) · [Architecture](docs/ARCHITECTURE.md)
