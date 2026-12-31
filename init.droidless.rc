@@ -152,17 +152,7 @@ on property:init.svc.traced_relay=running
 on property:init.svc.bugreportd=running
     stop bugreportd
 
-# Round 10: use the platform shell_exec transition; read the immutable
-# script as data. No early start or blocking exec on the init queue.
-service droidless_settings /system/bin/sh /system/bin/init_droidless_settings.sh
-    disabled
-    oneshot
-    user shell
-    group shell
-    seclabel u:r:shell:s0
 
-on property:sys.boot_completed=1
-    start droidless_settings
 
 # --- round 8: zRAM / I/O / SELinux-noise runtime hardening ---
 # zRAM is the guest's swap backing (2.2 GB on the 3 GB crosvm guest). Tune the

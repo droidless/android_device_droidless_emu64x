@@ -2,4 +2,7 @@
 <resources>
     <!-- SyncStorageEngine uses this only until the user makes a choice. -->
     <bool name="config_syncstorageengine_masterSyncAutomatically">false</bool>
+    <bool name="config_dreamsEnabledByDefault">false</bool>
+    <bool name="config_dreamsActivatedOnDockByDefault">false</bool>
+    <bool name="config_dreamsActivatedOnSleepByDefault">false</bool>
 </resources>

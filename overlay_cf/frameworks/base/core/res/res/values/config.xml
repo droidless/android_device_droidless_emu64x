@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Droidless: static product policy shared by zygote and SystemServer. -->
+    <bool name="config_droidless_enable_adservices">false</bool>
+    <bool name="config_droidless_enable_on_device_personalization">false</bool>
+    <bool name="config_droidless_enable_healthconnect">false</bool>
+    <bool name="config_droidless_enable_on_device_intelligence">false</bool>
+    <bool name="config_droidless_enable_wearable_sensing">false</bool>
+    <bool name="config_droidless_enable_game_manager">false</bool>
+    <bool name="config_droidless_enable_dynamic_system">false</bool>
+    <bool name="config_droidless_enable_speech">false</bool>
+    <bool name="config_droidless_enable_background_install_control">false</bool>
+    <bool name="config_droidless_enable_telemetry_services">false</bool>
+    <bool name="config_droidless_enable_network_watchlist">false</bool>
+</resources>

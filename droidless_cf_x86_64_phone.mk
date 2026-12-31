@@ -18,7 +18,7 @@ PRODUCT_ENFORCE_ARTIFACT_PATH_REQUIREMENTS := relaxed
 # system/etc/, which generic_system.mk declares as its own artifact path.
 PRODUCT_ARTIFACT_PATH_REQUIREMENT_ALLOWED_LIST += system/etc/sensitive_pn.xml
 PRODUCT_ARTIFACT_PATH_REQUIREMENT_ALLOWED_LIST += product/etc/init/init.droidless.rc
-PRODUCT_ARTIFACT_PATH_REQUIREMENT_ALLOWED_LIST += system/bin/init_droidless_settings.sh
+
 
 # --- round 3: Cuttlefish idle-load fixes ---
 # The Cuttlefish product ships a vendor init.rc that launches a serial logcat
@@ -92,7 +92,7 @@ PRODUCT_SYSTEM_PROPERTIES += ro.droidless.target=droidless_cf_x86_64_phone
 # empty in rounds 6-8 even though the file carried the line.
 PRODUCT_PRODUCT_PROPERTIES += \
     ro.droidless.sim=real_device \
-    ro.droidless.round=18 \
+    ro.droidless.round=19 \
     ro.droidless.footprint=minimal \
     ro.droidless.power.round=5 \
     ro.droidless.doze.tuned=1
@@ -100,8 +100,7 @@ PRODUCT_PRODUCT_PROPERTIES += \
 # Round-3 stalls: droidless init extras (late_start stop of tracing/statsd/
 # tombstone/seriallogging/update_engine + Cuttlefish sample HALs).
 PRODUCT_COPY_FILES += \
-    device/droidless/init.droidless.rc:$(TARGET_COPY_OUT_PRODUCT)/etc/init/init.droidless.rc \
-    device/droidless/init_droidless_settings.sh:$(TARGET_COPY_OUT_SYSTEM)/bin/init_droidless_settings.sh
+    device/droidless/init.droidless.rc:$(TARGET_COPY_OUT_PRODUCT)/etc/init/init.droidless.rc
 # ================= ROUND 5: BOOT / POWER / WAKES =================
 # Round 5 keeps every verified guardrail (Bluetooth HAL, ContactsProvider,
 # statsd APEX, VanillaIceCream pre-REL codename) and adds only real,
