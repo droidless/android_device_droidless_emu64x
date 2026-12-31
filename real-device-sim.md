@@ -1875,14 +1875,14 @@ Source edits are in `src/aosp/packages/modules/AdServices/apex/Android.bp` and `
 
 The recorded APEX archive file-size delta is **−14,364,672 B**. `system.img` changed **661,835,776 → 647,217,152 B** (**−14,618,624 B**); `product.img` (166,027,264 B) and `vendor.img` (146,694,144 B) were unchanged. The pre-launch **sparse** `super.img` (1,136,653,076 B) and post-boot **expanded** `super.img` (7,516,192,768 B) are different representations, not a savings delta. Post-boot mounted allocations (`su 0 du -sk`) were AdServices `1,172 KiB`, OnDevicePersonalization `336 KiB`, and Profiling `568 KiB`; these are mounted allocation units, not archive file sizes.
 
-After boot the installed-package filter returned only `package:/apex/com.android.adservices/app/SdkSandbox@AP3A.241105.008/SdkSandbox.apk=com.android.sdksandbox`. `ContactsProvider`, `com.android.webview`, and `/apex/com.android.adservices/etc/` were present. The `com.android.os.statsd` APEX remained mounted while `init.svc.statsd=stopped`. AdServices, SDK sandbox, OnDevicePersonalization, and Profiling framework/service JARs are listed in `after/verified.runtime`; the mounted file inventory is in `after/files`.
+After boot the installed-package filter returned only `package:/apex/com.android.adservices/app/SdkSandbox@AP3A.241105.008/SdkSandbox.apk=com.android.sdksandbox`. `ContactsProvider`, `com.android.webview`, and `/apex/com.android.adservices/etc/` were present. The `com.android.os.statsd` APEX remained mounted while `init.svc.statsd=stopped`. The `after/files` inventory includes the AdServices and SDK sandbox payloads; runtime verification is in `after/verified.runtime`. Profiling retained `framework-profiling.jar` (29,517 B) and `service-profiling.jar` (486,782 B), recorded in both `before/files` and `after/files`.
 
 ### DiskStats job, jobscheduler and alarms
 
 - Round 16 baseline (`before/jobscheduler`): **39 registered jobs**, including Android job ID `1145656139`, `com.android.server.storage.DiskStatsLoggingService`.
 - Round 16 baseline (`before/alarm`): **14 pending alarms**, per-uid `[1000:10, 1002:1]`, next wakeup `+21m44s937ms = 3786983 = 2026-12-31 06:54:13.483`.
 - `src/aosp/device/droidless/init_droidless_settings.sh` sets `enable_diskstats_logging` to `0` and targets only DiskStats job `1145656139` for `android`/user 0 when present. Cancellation failure is logged without aborting boot; there is no blanket android-jobs cancellation.
-- Round 17 (`after/jobs.final`, `after/jobs.2502`): **38 registered jobs**, no `DiskStatsLoggingService` reference, and the global setting reads `0`. `after/final.identity` shows the job state as `unknown(1000/jid1145656139)`. The final alarm dump has **14 pending alarms** and per-uid `[1000:8, 1002:1]`; next wakeup is `2026-12-31 08:00:00.000` (`+28m15s158ms` in the captured dump).
+- Round 17 (`after/jobs.final`, `after/jobs.2502`): **38 registered jobs**, no `DiskStatsLoggingService` reference, and the global setting reads `0`. `after/final.identity` shows the job state as `unknown(1000/jid1145656139)`. The paired `after/alarm.2502` dump has **14 pending alarms** and per-uid `[1000:8, 1002:1]`; next wakeup is `2026-12-31 08:00:00.000` (`+28m15s158ms`). The later `after/alarm.final` dump has the same **14 pending alarms** and `08:00:00.000` wakeup with per-uid `[1000:10, 1002:1]`; it is not a total alarm-count reduction.
 
 ### Memory, zram, task count
 
@@ -1892,12 +1892,12 @@ After boot the installed-package filter returned only `package:/apex/com.android
 | `MemTotal` | 3,029,784 kB | 3,029,788 kB |
 | `MemFree` | 135,312 kB | 224,404 kB |
 | `MemAvailable` | 1,930,896 kB | 1,955,072 kB |
-| `zram0/mm_stat` orig / compr / memused | 68,694,016 / 22,155,272 / 25,726,976 | 68,620,288 / 22,204,024 / 23,908,352 |
+| `zram0/mm_stat` `orig_data_size` / `compr_data_size` / `mem_used_total` | 68,694,016 / 22,155,272 / 25,726,976 | 68,620,288 / 22,204,024 / 23,908,352 |
 | `ps -A` task count | 367 | 368 |
 | Load average | 0.24 0.19 0.18 | 0.19 0.20 0.18 |
 | Focus | QuickstepLauncher, unlocked | QuickstepLauncher, unlocked |
 
-The source-tree measurements show `MemAvailable` 24,176 kB higher, `ps -A` task count +1, zram compressed payload 48,752 B higher and zram memory in use 1,818,624 B lower in the paired Round 17 sample. These are single live samples, not a controlled benchmark. The full Round 17 zram row is `68620288 22204024 23908352 0 30691328 338 1626 278 428`.
+The source-tree measurements show `MemAvailable` 24,176 kB higher, `ps -A` task count +1, `zram0/mm_stat` `compr_data_size` 48,752 B higher and `mem_used_total` 1,818,624 B lower in the paired Round 17 sample. These are single live samples, not a controlled benchmark. The full Round 17 zram row is `68620288 22204024 23908352 0 30691328 338 1626 278 428`.
 
 ### Customizer, screenshots and validation
 
