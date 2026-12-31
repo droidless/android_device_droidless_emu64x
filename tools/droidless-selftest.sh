@@ -198,12 +198,12 @@ if [ "$CODENAME" = "VanillaIceCream" ]; then
     row "codename" PASS "ro.build.version.codename=VanillaIceCream"
 else row "codename" FAIL "ro.build.version.codename=${CODENAME:-unset}"; fi
 
-# ---------- 10. round 12: round marker, boot settings, kernel audit ----------
+# ---------- 10. round 13: round marker, boot settings, kernel audit ----------
 ROUND="$(sh_dev 'getprop ro.droidless.round')"
 case "$ROUND" in
     ''|*[!0-9]*) row "round_marker" FAIL "ro.droidless.round=${ROUND:-unset} (non-numeric)" ;;
-    *) if [ "$ROUND" -ge 12 ]; then row "round_marker" PASS "ro.droidless.round=$ROUND (>=12)"
-       else row "round_marker" FAIL "ro.droidless.round=$ROUND (<12)"; fi ;;
+    *) if [ "$ROUND" -ge 13 ]; then row "round_marker" PASS "ro.droidless.round=$ROUND (>=13)"
+       else row "round_marker" FAIL "ro.droidless.round=$ROUND (<13)"; fi ;;
 esac
 
 WIFI_SCAN="$(sh_dev 'settings get global wifi_scan_always_enabled')"

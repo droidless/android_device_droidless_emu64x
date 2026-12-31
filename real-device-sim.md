@@ -1291,3 +1291,51 @@ Fresh, unlocked launcher and Settings screen captures are both 720×1280. `scree
 - Re-sample idle CPU and `/proc/meminfo` after matched settle intervals. Do not interpret RSS-sum decreases as physical-memory gains.
 - Keep the standard camera provider, Bluetooth and Contacts/PBAP, statsd boot-jar membership, WebView, and Cuttlefish `on fs` / `mount_all` / `vendor/etc/fstab.*` intact. Keep current NFC/UWB stops unless a measured Cuttlefish feature requires the absent radios.
 - Continue running both the settled self-test and devcheck, and report devcheck's `avbctl` boot-footer warning separately from the successful live AVB state reads.
+
+## Round 13
+
+### Build and change
+
+- Built the `droidless_cf_x86_64_phone` Cuttlefish product with the required `system:system` build identity and `kvm cvdnetwork` supplementary groups. `/var/lib/vz/droidless/logs/build-cuttlefish.exit` records `BUILD_EXIT=0`.
+- Bumped `ro.droidless.round` to `13` and set `PRODUCT_SYSTEM_SERVER_COMPILER_FILTER := speed`. Kept the AOSP pre-REL codename `VanillaIceCream`, SDK 35, Bluetooth, ContactsProvider, statsd boot-jar membership, WebView, standard camera provider and Cuttlefish first-stage mount configuration intact.
+- Exposed the system-server compiler filter as a read-only fixed item in the Cuttlefish Customizer, reflecting the literal product assignment rather than claiming a measured boot improvement.
+
+### Boot results
+
+| Event (milliseconds from `boot_progress_start`) | Round 12 | Round 13, first boot | Round 13, later reboot |
+|---|---:|---:|---:|
+| `boot_progress_start` (raw value) | 15,930 | 19,846 | 3,073 |
+| `boot_progress_preload_start` | 16,473 | 20,394 | 3,885 |
+| `boot_progress_preload_end` | 17,010 | 20,911 | 4,373 |
+| `boot_progress_system_run` | 17,281 | 21,338 | 4,808 |
+| `boot_progress_pms_start` | 24,455 | 28,470 | 5,045 |
+| `boot_progress_pms_system_scan_start` | 25,244 | 29,302 | 5,096 |
+| `boot_progress_pms_data_scan_start` | 25,970 | 30,054 | 5,462 |
+| `boot_progress_pms_scan_end` | 25,972 | 30,056 | 5,464 |
+| `boot_progress_pms_ready` | 26,034 | 30,119 | 5,635 |
+| `boot_progress_ams_ready` | 27,916 | 31,924 | 6,634 |
+| `boot_progress_enable_screen` | 28,720 | 32,614 | 7,522 |
+| `sf_stop_bootanim` / `wm_boot_animation_done` | 29,293 | 33,182 | 12,804 |
+
+- The first Round-13 boot measured 33.182 s, 3.889 s slower than Round 12 and above the <22 s goal. The later guest reboot reached the same two boot-animation events at 12.804 s; its origin was 3.073 s after the recorded event-log time, so do not treat that as a directly comparable cold-boot timing. The later sample is evidence for that reboot only, not proof that the optimization reliably met the goal. The compiler-filter setting's effective preopt artifact change was not independently established.
+- After settling, the later guest remained on boot ID `21660989-0808-4c56-a30c-34cafe4a6c8f`, `sys.boot_completed=1`, round `13`, boot animation stopped, with live `system_server` PID 784, SystemUI PID 1026 and Launcher3 PID 1408. The crash buffer was empty after the settled checks.
+
+### Settled device and memory
+
+- Round-12 launcher sample (`audit/r12/after/launcher/meminfo`): `MemTotal=3,029,788 kB`, `MemFree=160,036 kB`, `MemAvailable=1,908,112 kB`, `Active=1,557,452 kB`, `Inactive=921,592 kB`, `SwapTotal=2,272,336 kB`, `SwapFree=2,222,160 kB`; `ps -A | wc -l` returned 369 rows. This was an earlier launcher sample; its settle interval was not recorded alongside the capture.
+- Round-13 settled reboot sample (`audit/r13/recheck/memory`): `MemTotal=3,029,784 kB`, `MemFree=673,548 kB` (about 658.7 MiB), `MemAvailable=1,935,504 kB`, `Active=1,250,156 kB`, `Inactive=637,692 kB`, `SwapTotal=2,272,332 kB`, `SwapFree=2,185,292 kB`; `zram0/mm_stat=88317952 27515781 29495296 0 29495296 361 0 241 249`. After the later self-test, `ps -A | wc -l` returned 364 rows. Round 13's memory and process samples are not a matched-condition improvement claim over Round 12.
+- Round-13 image sizes from `audit/r13/after/images`: `system.img` 663,109,632 bytes; `system_ext.img` 171,192,320; `product.img` 166,027,264; `vendor.img` 146,694,144; fixed-size `super.img` 7,516,192,768; `boot.img` and `vendor_boot.img` 67,108,864 each; `init_boot.img` 8,388,608; `userdata.img` 2,568,492. These are artifact sizes, not guest RAM use.
+
+### Verification and UI
+
+- The first Round-13 trial's self-test was **25/26**, with one native diagnostic `grep` SIGSEGV in the crash buffer (`audit/r13/trial/crash`, `audit/r13/trial/selftest`). A later, insufficiently settled run was 24/26: task count 426 against the existing `<385` threshold, plus the then-failing Customizer regression test (`audit/r13/recheck/selftest`). After repairing the product-file reader and settling, final self-test output was **26/26 passed, 0 failed**; task count was 364 and `customizer_tests` passed. The old diagnostic crash remains historical evidence; the later reboot's crash buffer was empty.
+- `cd /var/lib/vz/droidless/customizer && python3 -B test_server.py`: 17 tests, `OK`. The active `droidless-customizer` service and Cuttlefish service were active during final verification. `droidless-devcheck.sh` exited 0, but its `avbctl` helper emitted a boot-partition-footer error; separate `avbctl get-verity` and `get-verification` calls returned enabled on slot `_a`. Fastboot flashing, recovery, and slot switching remain untested.
+- Fresh unlocked home and Settings screenshots are in `screenshots/droidless-realdevice-home.png` and `screenshots/droidless-realdevice-settings.png`, and mirrored in the device repository. The pairs were byte-identical and visually checked for rendered Launcher3 and Settings.
+
+### Round 14 handoff
+
+- Establish repeatable boot-event timing with aligned event origins and equivalent Cuttlefish state; investigate the first Round-13 33.182 s result before claiming a cold-boot improvement. Preserve the separate 12.804 s reboot sample and its origin caveat.
+- Verify effective system-server dexpreopt compiler-filter output against the prior build; a product assignment and runtime property alone do not establish changed preopt artifacts.
+- Compare physical memory and zram using matched settle intervals and UI focus; do not substitute RSS totals for `/proc/meminfo`.
+- Preserve Bluetooth, contacts/PBAP dependencies, statsd boot jars, WebView, the standard camera provider and first-stage mounts. Keep the pre-REL `VanillaIceCream` codename; do not force release `15` or codename `REL` in this SDK-35 tree.
+- Investigate why the native `grep` diagnostic faulted during the original trial, even though the final self-test passed after a later reboot; keep the historical 25/26 record.

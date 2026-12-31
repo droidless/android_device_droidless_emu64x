@@ -92,7 +92,7 @@ PRODUCT_SYSTEM_PROPERTIES += ro.droidless.target=droidless_cf_x86_64_phone
 # empty in rounds 6-8 even though the file carried the line.
 PRODUCT_PRODUCT_PROPERTIES += \
     ro.droidless.sim=real_device \
-    ro.droidless.round=12 \
+    ro.droidless.round=13 \
     ro.droidless.footprint=minimal \
     ro.droidless.power.round=5 \
     ro.droidless.doze.tuned=1
@@ -170,6 +170,12 @@ _ROUND7_FONT_DROP := $(foreach f,$(PRODUCT_PACKAGES),\
     $(if $(filter %.ttf %.otf %.ttc,$(f)),\
         $(if $(filter-out $(_ROUND7_KEEP_FONTS),$(notdir $(f))),$(f))))
 PRODUCT_PACKAGES := $(filter-out $(_ROUND7_FONT_DROP),$(PRODUCT_PACKAGES))
+
+# Round 13: precompile system_server with the speed compiler filter.
+# The Round-12 event profile shows the regression before PM scan (PM scan is
+# only ~0.7 s); system_server startup is the largest controllable window.
+# Keep boot jars, Bluetooth, ContactsProvider and all first-stage mounts intact.
+PRODUCT_SYSTEM_SERVER_COMPILER_FILTER := speed
 
 # Round 12: only the CF profile stops these virtual radios. Do not disturb
 # the boot JARs, vendor VINTF declarations or the HALs used by Bluetooth.
