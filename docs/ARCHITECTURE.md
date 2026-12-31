@@ -30,3 +30,27 @@ See [Round 20](../real-device-sim.md#round-20) for the measured result. Round 20
 `frameworks/base` commits `8ab634580` and `d64142c8a` add optional Zygote preload-denylist support and default-true product gates for Bugreport, Binary Transparency, Test Harness, Serial and Print. The device overlay disables those gates for Cuttlefish. The source hook and product denylist were present in the rebuilt guest image. The current timing log exposes the 348 ms `PreloadClasses` phase; no class-count summary is emitted by this build, so skipped-class and class-count savings remain unquantified.
 
 The device round-20 denylist was synchronized to this repository; upstream `frameworks/base/config/preloaded-classes` remains unchanged. The rebase-audit wrapper is `tools/droidless-rebase-audit.sh`.
+
+## Round 21
+
+Cuttlefish booted with `ro.droidless.round=21`, SELinux enforcing, 271 Binder
+services and zero `FATAL EXCEPTION` entries. `droidless-devcheck.sh` exited 0.
+The idle sample had 185 `system_server` threads. After opening [Settings](../screenshots/droidless-round21-settings.png)
+and returning [Home](../screenshots/droidless-round21-home.png), the count was 196.
+
+| Home sample (KiB) | Round 20 | Round 21 |
+| --- | ---: | ---: |
+| `system_server` Java / native heap PSS | 27,296 / 26,940 | 19,820 / 26,572 |
+| `system_server` total PSS / RSS | 229,494 / 408,952 | 220,734 / 400,428 |
+| `zygote64` / `zygote` RSS | 182,580 / 174,224 | 182,440 / 173,628 |
+
+The product disables AmbientContext and the default notification assistant.
+`com.android.se`, `com.android.statementservice`, `android.ext.services`, sample
+GNSS and Secure Element HALs, camera provider and `media.metrics` were absent
+at Home. The audio HALs stayed up with `audioserver`.
+
+`tools/droidless-rebase-audit.sh`: 14/14 AOSP projects clean on `droidless-15`
+above `aosp/android15-release` (`AUDIT_STATUS=clean`, exit 0).
+Self-test: 27/28. The 15 denylist prefixes match 212 source entries, but the
+retained log did not verify skips for both Zygote PIDs. Round 22 will check
+SELinux and log retention; the cause is unconfirmed.
