@@ -14,7 +14,7 @@
 #   droidless-devcheck.sh --print-flash   # emit flash_all commands for droidless
 #   droidless-devcheck.sh --fastboot      # also probe `fastboot devices`
 #
-# Exit codes: 0 ok, 2 no device, 3 adb error.
+# Exit codes: 0 healthy AVB/current slot, 2 no device, 3 failed or unavailable checks.
 set -u
 
 PRODUCT="droidless_cf_x86_64_phone"
@@ -33,25 +33,57 @@ for arg in "$@"; do
 done
 
 # ---- adb plumbing ----------------------------------------------------------
-ADB="${ADB:-adb}"
-SERIAL="${ANDROID_SERIAL:-}"
-if [ -n "$SERIAL" ]; then
-  ADB="$ADB -s $SERIAL"
+adb_cmd=("${ADB:-adb}")
+if [[ -n ${ANDROID_SERIAL:-} ]]; then
+  adb_cmd+=(-s "$ANDROID_SERIAL")
 fi
-
-if ! $ADB get-state >/dev/null 2>&1; then
+if ! "${adb_cmd[@]}" get-state >/dev/null 2>&1; then
   echo "droidless-devcheck: no adb device (is one attached/online?)" >&2
   exit 2
 fi
 
-sh() { $ADB shell "$1" 2>/dev/null | tr -d '\r'; }
-
+sh() { "${adb_cmd[@]}" shell "$1" 2>/dev/null | tr -d '\r'; }
 kv() { printf '%-28s %s\n' "$1" "$2"; }
 
+# Only these read-only queries need block-device / boot HAL access. Never
+# restart adbd or change slot metadata. Non-debuggable devices use shell.
+priv=()
+if [[ $(sh 'id -u') != 0 && $(sh 'getprop ro.debuggable') == 1 && $(sh 'su 0 id -u') == 0 ]]; then
+  priv=(su 0)
+fi
+probe() {
+  local out
+  if out=$(timeout 20 "${adb_cmd[@]}" shell "${priv[@]}" "$@") && [[ -n $out ]]; then
+    printf '%s' "${out//$'\r'/}"
+  else
+    printf 'unavailable'
+    printf 'devcheck: %s unavailable\n' "$*" >&2
+  fi
+}
+SLOT_SUFFIX=$(sh 'getprop ro.boot.slot_suffix')
+current=$(probe bootctl get-current-slot)
+active=$(probe bootctl get-active-boot-slot)
+suffix=unavailable
+successful=unavailable
+if [[ $current =~ ^[01]$ ]]; then
+  suffix=$(probe bootctl get-suffix "$current")
+  successful=$(probe bootctl is-slot-marked-successful "$current")
+fi
+verity=$(probe avbctl get-verity)
+verification=$(probe avbctl get-verification)
+health=3
+if [[ $active =~ ^[01]$ && $suffix =~ ^_[ab]$ && $suffix == "$SLOT_SUFFIX" &&
+      $successful == 1 && $verity == "verity is enabled on slot with suffix $suffix." &&
+      $verification == "verification is enabled on slot with suffix $suffix." ]]; then
+  health=0
+fi
+
 if [ "$JSON" -eq 1 ]; then
-  python3 - "$ADB" << 'PY'
+  python3 - "$current" "$active" "$suffix" "$successful" "$verity" "$verification" \
+    "$health" "$SLOT_SUFFIX" "${adb_cmd[@]}" << 'PY'
 import json, subprocess, sys
-adb = sys.argv[1].split()
+current, active, suffix, successful, verity, verification, health, boot_suffix = sys.argv[1:9]
+adb = sys.argv[9:]
 def sh(cmd):
     try:
         return subprocess.run(adb + ["shell", cmd], capture_output=True,
@@ -63,21 +95,29 @@ def prop(k):
 rep = {
   "product": prop("ro.product.device"),
   "build": prop("ro.build.display.id"),
-  "slot_suffix": prop("ro.boot.slot_suffix"),
+  "slot_suffix": boot_suffix,
   "bootloader": prop("ro.bootloader"),
   "verified_boot_state": prop("ro.boot.verifiedbootstate"),
   "vbmeta_digest": prop("ro.boot.vbmeta.digest"),
   "apex": prop("ro.apex.updatable"),
   "dynamic_partitions": prop("ro.boot.dynamic_partitions"),
   "boot_completed": prop("sys.boot_completed"),
-  "avb": sh("avbctl get-verity 2>/dev/null || avbctl --help 2>&1 | head -2"),
-  "slot": sh("bootctl get-current-slot 2>/dev/null; bootctl get-active-boot-slot 2>/dev/null"),
+  "avb": verity,
+  "verification": verification,
+  "slot": current + "\n" + active,
+  "current_slot": current,
+  "active_slot": active,
+  "bootctl_suffix": suffix,
+  "slot_successful": {"1": True, "0": False}.get(successful),
+  "healthy": health == "0",
   "by_name": sh("ls -l /dev/block/by-name 2>/dev/null | head -40"),
   "mounts": sh("mount | grep -E ' /(system|vendor|product)| /data ' | head -10"),
 }
 print(json.dumps(rep, indent=2, sort_keys=True))
 PY
-  exit 0
+  rc=$?
+  (( rc == 0 )) || exit "$rc"
+  exit "$health"
 fi
 
 echo "================ droidless-devcheck ================"
@@ -89,38 +129,21 @@ kv "boot_completed" "$(sh 'getprop sys.boot_completed')"
 
 echo
 echo "-- A/B slots ---"
-SLOT_SUFFIX="$(sh 'getprop ro.boot.slot_suffix')"
 kv "ro.boot.slot_suffix" "${SLOT_SUFFIX:-<none>}"
-if [ -n "$SLOT_SUFFIX" ]; then
-  case "$SLOT_SUFFIX" in
-    _a) CUR=a; OTHER=b ;;
-    _b) CUR=b; OTHER=a ;;
-    *)  CUR="?"; OTHER="?" ;;
-  esac
-  kv "active slot" "$CUR"
-  kv "next slot (flash target)" "$OTHER"
-fi
-bootctl_out="$(sh 'bootctl get-current-slot 2>/dev/null; bootctl get-active-boot-slot 2>/dev/null; bootctl get-slot-suffix 2>/dev/null')"
-if [ -n "$bootctl_out" ]; then
-  echo "  bootctl:"
-  echo "$bootctl_out" | sed 's/^/    /'
-fi
-slot_suffixes="$(sh 'ls /dev/block/by-name/*_a 2>/dev/null | sed "s/.*_//" | sort -u | tr "\n" " "')"
+kv "bootctl get-current-slot" "$current"
+kv "bootctl get-active-boot-slot" "$active"
+kv "bootctl get-suffix" "$suffix"
+kv "is-slot-marked-successful" "$successful"
+slot_suffixes="$(sh 'ls /dev/block/by-name/boot_[ab] 2>/dev/null | sed "s/.*_//" | sort -u | tr "\n" " "')"
 kv "slots present" "${slot_suffixes:-<not a/b device>}"
 
 echo
 echo "-- AVB / verified boot ---"
 kv "ro.boot.verifiedbootstate" "$(sh 'getprop ro.boot.verifiedbootstate')"
 kv "ro.boot.vbmeta.digest"     "$(sh 'getprop ro.boot.vbmeta.digest' | cut -c1-32)..."
-avbctl_out="$(sh 'avbctl get-verity 2>&1 | head -5')"
-if echo "$avbctl_out" | grep -qi "avbctl\|verity"; then
-  echo "  avbctl:"
-  echo "$avbctl_out" | sed 's/^/    /'
-else
-  echo "  avbctl: not available in this build (use: fastboot getvar current-slot; fastboot flash vbmeta ...)"
-fi
-vbmeta="_a"
-[ "$SLOT_SUFFIX" = "_b" ] && vbmeta="_b"
+kv "avbctl get-verity" "$verity"
+kv "avbctl get-verification" "$verification"
+if (( health == 0 )); then kv "AVB / current slot" PASS; else kv "AVB / current slot" FAIL; fi
 kv "vbmeta partition" "vbmeta${SLOT_SUFFIX:-}"
 kv "vbmeta image exists" "$(sh "ls -l /dev/block/by-name/vbmeta${SLOT_SUFFIX:-} 2>/dev/null | wc -l")"
 
@@ -179,4 +202,4 @@ FLASH
 fi
 
 echo "===================================================="
-exit 0
+exit "$health"

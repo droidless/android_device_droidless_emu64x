@@ -292,3 +292,9 @@ aidl_lazy_cb_test_server
 com.google.emulated.camera.provider.hal.fastscenecycle
 cuttlefish_overlay_nfc
 cuttlefish_overlay_uwb
+
+# Round 14: optional userdebug tools, not runtime services. Filter the
+# wrapper: it requires the lock agent, its library and the crash helper.
+# Keep adevice, tracing, bootctl, avbctl and the OpenThread control client.
+start_with_lockagent
+ot-cli-ftd

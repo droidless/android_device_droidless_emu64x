@@ -1339,3 +1339,105 @@ Fresh, unlocked launcher and Settings screen captures are both 720×1280. `scree
 - Compare physical memory and zram using matched settle intervals and UI focus; do not substitute RSS totals for `/proc/meminfo`.
 - Preserve Bluetooth, contacts/PBAP dependencies, statsd boot jars, WebView, the standard camera provider and first-stage mounts. Keep the pre-REL `VanillaIceCream` codename; do not force release `15` or codename `REL` in this SDK-35 tree.
 - Investigate why the native `grep` diagnostic faulted during the original trial, even though the final self-test passed after a later reboot; keep the historical 25/26 record.
+
+## Round 14
+
+### Changes and build
+
+- Bumped the existing `PRODUCT_PRODUCT_PROPERTIES` value in place to `ro.droidless.round=14`; Android's SDK-35 pre-REL `VanillaIceCream` codename and release remain unchanged.
+- Removed only the OpenThread full-device test CLI (`ot-cli-ftd`, 603,672 bytes), and `start_with_lockagent`, which also pulls in unused lockagent crash/runtime payloads: `lockagent_crasher` (256,624), wrapper (208), `lockagent.jar` (9,216), fsv metadata (8,192), and `liblockagent.so` (1,014,552). Total removed staged bytes: 1,892,464. Kept the OpenThread control CLI (`ot-ctl`), system lock behavior, AVB/bootctl, Bluetooth HAL, ContactsProvider, statsd APEX and boot-JAR membership, WebView, standard camera provider, Cuttlefish first-stage mounts, and vendor fstab plumbing. No media.metrics service change was made; it is a compiled mediametrics process, not an init service named `media.metrics`.
+- Updated the Customizer to display Round 14, expose lock-agent/OpenThread test-tool toggles, and validate the actual ART OAT 244 key/value store in `services.odex` rather than trusting the Make variable. The byte parser requires the versioned OAT header within the first 81,920 bytes, bounded store length, NUL-terminated unique key/value pairs and `compiler-filter=speed`. Unit tests cover valid speed, speed-profile, malformed/truncated stores, duplicate keys, bad OAT version and fixed read-only behavior.
+- Fixed `droidless-devcheck.sh` and mirrored it in `tools/`: read boot-control and AVB status with `su 0` only on debuggable images, report active and validate current slot, suffix, successful status, AVB verity and verification, emit clean text/JSON, and return nonzero on unavailable or inconsistent state. No adbd state or slot metadata is changed.
+- Build run as `system:system` via `systemd-run`; `/var/lib/vz/droidless/logs/build-cuttlefish.exit` contains `BUILD_EXIT=0`. Fresh Cuttlefish launch used `--property="SupplementaryGroups=kvm cvdnetwork"` for both final boots.
+
+### Boot and device verification
+
+- First final-image guest: SDK `35`, round `14`, `sys.boot_completed=1`, boot ID `078791ad-6094-4c01-bd87-f28266d7db2e`, `system_server` PID `803`, launcher PID `1918`, slot `_a`, active/current boot slot `0`, slot `_a` marked successful. Dynamic partitions and `super` remain present; no `FATAL EXCEPTION` entries in the final crash buffer.
+- OAT artifact: `/system/framework/oat/x86_64/services.odex`, OAT magic `oat\n244`, compiler-filter entry `speed`; SHA-256 `1c18cf402f866aa3e8963c16c8ae46cbf4619819b3dca207203d2ea8318334f6`. This confirms Round 13's preopt setting took effect; hash equals the Round-13 artifact, so Round 14 did not alter dexpreopt output.
+- Final settled self-test: **26/26 PASS**, exit 0; `idle_load=0.11 (<0.5)`, `task_count=374 (<385)`, zero fatal exceptions. One earlier post-boot sample was 24/26 (load 2.00, 431 tasks); a 25/26 sample still had 432 tasks; the later stable retry passed 26/26 at load 0.13/380 tasks, and the last retry on that boot passed 26/26 at load 0.11/374 tasks. Preserve the transient failures in `audit/r14/after/`.
+- `droidless-devcheck.sh` text and JSON both exited 0 with empty stderr: AVB verity and verification enabled on `_a`; current/active slot `0`; suffix `_a`; slot-successful `1`; JSON `healthy=true`. Verified-boot state remains `orange` on this unlocked development guest. Fastboot flashing, recovery and slot switching were not exercised.
+
+### Matched fresh boots
+
+The Round-13 Settings sample was already warm and is excluded from the runtime comparison. Control is the pre-trim Round-14 build; final and repeat use the corrected image. All three had Launcher3 focused after at least 120 seconds following boot completion. Guest uptime windows (seconds): 32.12–155.94, 31.55–155.30, 28.18–157.70. The boot ID and system_server PID stayed stable within each window.
+
+| Measurement | Control | Final | Repeat |
+|---|---:|---:|---:|
+| MemTotal (kB) | 3029784 | 3029788 | 3029788 |
+| MemFree (kB) | 147604 | 160272 | 188288 |
+| MemAvailable (kB) | 1934408 | 1942244 | 1920388 |
+| Cached (kB) | 1976520 | 1968568 | 1920812 |
+| Active (kB) | 1561396 | 1527628 | 1560148 |
+| Inactive (kB) | 912552 | 932116 | 868424 |
+| SwapTotal (kB) | 2272332 | 2272336 | 2272336 |
+| SwapFree (kB) | 2176844 | 2176336 | 2176336 |
+| boot_progress_start (ms) | 15485 | 18616 | 13102 |
+| boot_progress_preload_start (ms) | 15983 | 19070 | 13532 |
+| boot_progress_preload_end (ms) | 16479 | 19607 | 14022 |
+| boot_progress_system_run (ms) | 16904 | 20036 | 14473 |
+| boot_progress_pms_start (ms) | 24355 | 20248 | 21510 |
+| boot_progress_pms_system_scan_start (ms) | 25220 | 21109 | 22274 |
+| boot_progress_pms_data_scan_start (ms) | 26062 | 21934 | 22990 |
+| boot_progress_pms_scan_end (ms) | 26064 | 21936 | 22991 |
+| boot_progress_pms_ready (ms) | 26131 | 22001 | 23053 |
+| boot_progress_ams_ready (ms) | 28106 | 28243 | 25049 |
+| boot_progress_enable_screen (ms) | 28760 | 28875 | 25818 |
+| wm_boot_animation_done (ms) | 29391 | 29497 | 26374 |
+
+zram0/mm_stat (kernel order, first three values in bytes):
+
+- control: `97599488 30754510 32665600 0 32665600 590 0 300 300`
+- after: `98054144 30704946 32407552 0 32407552 574 0 304 304`
+- repeat: `98050048 30852262 32681984 0 32681984 615 0 330 330`
+
+MemAvailable moved in both directions; boot milestones varied across identical images. No reproducible RAM or boot-time gain established.
+
+### Image lengths in bytes
+
+Post-launch file lengths, comparing Round 13 with the final build. Excludes the control’s pre-launch sparse super representation. system.img shrank by 1,069,056 bytes.
+
+| File | Round 13 | Round 14 |
+|---|---:|---:|
+| boot.img | 67108864 | 67108864 |
+| dtb.img | 11 | 11 |
+| init_boot.img | 8388608 | 8388608 |
+| odm.img | 479232 | 479232 |
+| odm_dlkm.img | 348160 | 348160 |
+| product.img | 166027264 | 166027264 |
+| ramdisk.img | 2838980 | 2838980 |
+| super.img | 7516192768 | 7516192768 |
+| super_empty.img | 5488 | 5488 |
+| system.img | 663109632 | 662040576 |
+| system_dlkm.img | 6991872 | 6991872 |
+| system_ext.img | 171192320 | 171192320 |
+| system_other.img | 720896 | 720896 |
+| userdata.img | 2568492 | 2568492 |
+| vbmeta.img | 65536 | 65536 |
+| vbmeta_system.img | 65536 | 65536 |
+| vbmeta_system_dlkm.img | 65536 | 65536 |
+| vbmeta_vendor_dlkm.img | 65536 | 65536 |
+| vendor-bootconfig.img | 221 | 221 |
+| vendor.img | 146694144 | 146694144 |
+| vendor_boot-debug.img | 18182144 | 18184192 |
+| vendor_boot-test-harness.img | 18184192 | 18184192 |
+| vendor_boot.img | 67108864 | 67108864 |
+| vendor_dlkm.img | 1060864 | 1060864 |
+| vendor_ramdisk-debug.img | 18171899 | 18171912 |
+| vendor_ramdisk-test-harness.img | 18172283 | 18172296 |
+| vendor_ramdisk.img | 17919481 | 17919494 |
+
+Repeat boot `99369c38-7f3c-465a-b007-19a7d031d990`, PID 802: 24/26 then 25/26 while first-boot load and tasks subsided; **26/26** at 351 s uptime (load 0.18, 376 tasks). No threshold changes. Empty crash buffer, both devcheck modes passed without stderr. The guest services.odex hash matched the staged artifact (57,136,512 bytes; header offset 16,384).
+
+### Customizer and screenshots
+
+- `python3 -B test_server.py`: **19 tests, OK**. Active `droidless-customizer.service`; `/api/health` returned `{"ok": true, "features": 97}`. No bytecode files tracked.
+- Fresh unlocked 720×1280 Launcher3 and Settings captures are saved as `screenshots/droidless-realdevice-home.png` and `screenshots/droidless-realdevice-settings.png`; byte-identical copies are in `repos/android_device_droidless_emu64x/screenshots/`. SHA-256 home `7b37bf57516a5f26107a6f1fd9e7c03907d0e0a4c1705bcf0f04c52a3299193e`; Settings `12aacb3fdfbe18d5c2202df7f22bc044a47fed4e18b34150cb5ea363d3c9065e`. Visually verified both render nonblank Android UI.
+- Raw test output, event logs, `/proc/meminfo`, zram counters, image sizes, focus, screenshots and devcheck JSON/text are preserved under `audit/r14/`.
+
+### Round-15 handoff
+
+- Use repeatable paired cold boots with aligned event origins and the same home focus; Round-13 baseline here is a later reboot, not a comparable fresh boot.
+- Compare memory only after matched settle intervals and matching focus; repeat more than once before attributing process/task variance to the small debug-tool trim.
+- Keep the versioned OAT parser regression cases and devcheck's `su 0`-only debug path. Continue preserving AVB/A-B, Bluetooth, PBAP contacts, statsd boot jars, WebView, standard camera provider, first-stage mounts and fstab.
+- Keep `VanillaIceCream`/SDK 35 as-is; do not force `ro.build.version.release=15` or `ro.build.version.codename=REL` without resolving `derive_classpath` behavior.
+- Fastboot flashing/recovery/slot switching remain untested.
