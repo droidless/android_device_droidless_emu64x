@@ -8,6 +8,10 @@
 # ready after 10 checks: Bluetooth).
 
 on late_start
+    # proc_security: restrict kernel logs and cross-owner link attacks.
+    write /proc/sys/kernel/dmesg_restrict 1
+    write /proc/sys/fs/protected_hardlinks 1
+    write /proc/sys/fs/protected_symlinks 1
     # Perfetto tracing stack — base_system.mk hard-sets persist.traced.enable=1.
     stop traced
     stop traced_probes

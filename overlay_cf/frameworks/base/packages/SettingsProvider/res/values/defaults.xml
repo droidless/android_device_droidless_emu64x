@@ -20,6 +20,7 @@
         <item>captive_portal_mode=0</item>
         <item>captive_portal_detection_enabled=0</item>
         <item>send_action_app_error=0</item>
+        <item>upload_log_pref=0</item>
         <item>network_recommendations_enabled=0</item>
         <item>adaptive_battery_management_enabled=0</item>
         <item>network_avoid_bad_wifi=0</item>

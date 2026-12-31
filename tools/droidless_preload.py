@@ -27,7 +27,7 @@ def count_matches(policy, classes):
     return skipped
 
 
-EVENT = re.compile(r'^\S+\s+\S+\s+(\d+)\s+\d+\s+I\s+Zygote\s*:\s*'
+EVENT = re.compile(r'^\S+\s+\S+\s+(\d+)\s+\d+\s+I\s+droidless_zygote_preload_skipped\s*:\s*'
                    r'Droidless preload: skipped=(\d+)\s*$', re.MULTILINE)
 
 
@@ -59,7 +59,7 @@ def main():
 
     boot = boot_id()
     archive = args.root / 'logs' / f'zygote-{boot}.log'
-    log = shell('logcat', '-b', 'main', '-d', '-v', 'threadtime', '-s', 'Zygote:I')
+    log = shell('logcat', '-b', 'events', '-d', '-v', 'threadtime', '-s', 'droidless_zygote_preload_skipped:I')
     if args.capture:
         if not EVENT.search(log) or boot != boot_id():
             raise ValueError('no current preload events')

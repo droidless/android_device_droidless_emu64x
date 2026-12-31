@@ -31,4 +31,14 @@
 
     <!-- Keep ExtServices for on-demand clients; do not bind a notification assistant. -->
     <string name="config_defaultAssistantAccessComponent" translatable="false"></string>
+    <!-- PowerManagerService and Keyguard require DreamManagerInternal at boot. -->
+    <bool name="config_droidless_enable_dreams">true</bool>
+    <bool name="config_droidless_enable_consumer_ir">false</bool>
+    <bool name="config_droidless_enable_companion_device">true</bool>
+    <bool name="config_droidless_enable_backup">false</bool>
+    <bool name="config_droidless_enable_blob_store">false</bool>
+    <bool name="config_droidless_enable_country_detector">false</bool>
+    <bool name="config_droidless_enable_media_router">true</bool>
+    <bool name="config_droidless_enable_otadexopt">false</bool>
+    <bool name="config_dreamsSupported">false</bool>
 </resources>
