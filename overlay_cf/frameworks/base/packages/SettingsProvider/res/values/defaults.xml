@@ -17,6 +17,8 @@
     <string-array name="droidless_global_defaults" translatable="false">
         <item>device_idle_constants=light_after_inactive_to=30000,light_pre_idle_to=45000,inactive_to=600000,min_time_to_alarm=600000,max_idle_to=3600000,idle_after_inactive_to=600000</item>
         <item>ble_scan_always_enabled=0</item>
+        <item>assisted_gps_enabled=0</item>
+        <item>wifi_scan_always_enabled=0</item>
         <item>captive_portal_mode=0</item>
         <item>captive_portal_detection_enabled=0</item>
         <item>send_action_app_error=0</item>

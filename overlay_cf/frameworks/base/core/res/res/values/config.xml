@@ -34,7 +34,7 @@
     <!-- PowerManagerService and Keyguard tolerate absent DreamManagerInternal (Round 23). -->
     <bool name="config_droidless_enable_dreams">false</bool>
     <bool name="config_droidless_enable_consumer_ir">false</bool>
-    <bool name="config_droidless_enable_companion_device">true</bool>
+    <bool name="config_droidless_enable_companion_device">false</bool>
     <bool name="config_droidless_enable_backup">false</bool>
     <bool name="config_droidless_enable_blob_store">false</bool>
     <bool name="config_droidless_enable_country_detector">false</bool>
@@ -43,7 +43,7 @@
     <bool name="config_dreamsSupported">false</bool>
 
     <!-- Round 23: Tier-5 optional services (null-safe gated in frameworks/base). -->
-    <bool name="config_droidless_enable_autofill">true</bool>
+    <bool name="config_droidless_enable_autofill">false</bool>
     <bool name="config_droidless_enable_credential">false</bool>
     <bool name="config_droidless_enable_app_search">false</bool>
     <bool name="config_droidless_enable_app_hibernation">true</bool>
@@ -53,4 +53,15 @@
     <bool name="config_droidless_enable_fingerprint">true</bool>
     <bool name="config_droidless_enable_face">true</bool>
     <bool name="config_droidless_enable_auth">true</bool>
+    <!-- Round 24: Tier-6 unused/telemetry services disabled on Cuttlefish. -->
+    <bool name="config_droidless_enable_app_integrity">false</bool>
+    <bool name="config_droidless_enable_connmetrics">false</bool>
+    <bool name="config_droidless_enable_dropbox">false</bool>
+    <bool name="config_droidless_enable_textclassification">false</bool>
+    <bool name="config_droidless_enable_textservices">false</bool>
+    <bool name="config_droidless_enable_soundtrigger">false</bool>
+    <bool name="config_droidless_enable_slice">false</bool>
+    <bool name="config_droidless_enable_people">false</bool>
+    <bool name="config_droidless_enable_system_update">false</bool>
+    <bool name="config_droidless_enable_virtualdevice">false</bool>
 </resources>
