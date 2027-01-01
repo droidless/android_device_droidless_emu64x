@@ -268,7 +268,7 @@ else
     row "customizer_tests" FAIL "customizer dir missing at $ROOT/customizer"
 fi
 
-# ---------- 12. Round 21: repository and Zygote preload verification ----------
+# ---------- 9. Round 23: Zygote preload skip count (>212) on both PIDs ----------
 TOOLS="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 AUDIT_OUT="$(DROIDLESS_ROOT="$ROOT" "$TOOLS/droidless-rebase-audit.sh" 2>&1)"
 AUDIT_RC=$?
@@ -280,9 +280,9 @@ fi
 PRELOAD_OUT="$(python3 -B "$TOOLS/droidless_preload.py" --root "$ROOT" --adb "$ADB" --serial "$SERIAL" 2>&1)"
 PRELOAD_RC=$?
 if [ "$PRELOAD_RC" -eq 0 ]; then
-    row "zygote_preload_log" PASS "$PRELOAD_OUT"
+    row "preload_skip_count" PASS "$PRELOAD_OUT"
 else
-    row "zygote_preload_log" FAIL "$PRELOAD_OUT"
+    row "preload_skip_count" FAIL "$PRELOAD_OUT"
 fi
 
 # ---------- summary ----------

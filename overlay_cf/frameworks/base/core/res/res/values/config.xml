@@ -31,8 +31,8 @@
 
     <!-- Keep ExtServices for on-demand clients; do not bind a notification assistant. -->
     <string name="config_defaultAssistantAccessComponent" translatable="false"></string>
-    <!-- PowerManagerService and Keyguard require DreamManagerInternal at boot. -->
-    <bool name="config_droidless_enable_dreams">true</bool>
+    <!-- PowerManagerService and Keyguard tolerate absent DreamManagerInternal (Round 23). -->
+    <bool name="config_droidless_enable_dreams">false</bool>
     <bool name="config_droidless_enable_consumer_ir">false</bool>
     <bool name="config_droidless_enable_companion_device">true</bool>
     <bool name="config_droidless_enable_backup">false</bool>
@@ -41,4 +41,16 @@
     <bool name="config_droidless_enable_media_router">true</bool>
     <bool name="config_droidless_enable_otadexopt">false</bool>
     <bool name="config_dreamsSupported">false</bool>
+
+    <!-- Round 23: Tier-5 optional services (null-safe gated in frameworks/base). -->
+    <bool name="config_droidless_enable_autofill">true</bool>
+    <bool name="config_droidless_enable_credential">false</bool>
+    <bool name="config_droidless_enable_app_search">false</bool>
+    <bool name="config_droidless_enable_app_hibernation">true</bool>
+    <bool name="config_droidless_enable_location_time_zone_manager">false</bool>
+    <bool name="config_droidless_enable_graphicsstats">false</bool>
+    <bool name="config_droidless_enable_biometric">true</bool>
+    <bool name="config_droidless_enable_fingerprint">true</bool>
+    <bool name="config_droidless_enable_face">true</bool>
+    <bool name="config_droidless_enable_auth">true</bool>
 </resources>

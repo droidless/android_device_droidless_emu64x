@@ -15,3 +15,14 @@ android.se.omapi.
 android.speech.
 android.view.contentcapture.
 android.view.translation.
+android.app.backup.
+android.app.blob.
+android.view.autofill.
+android.credentials.
+android.companion.
+android.hardware.biometrics.
+android.hardware.fingerprint.
+android.hardware.face.
+android.hardware.iris.
+android.hardware.hdmi.
+android.hardware.ConsumerIrManager

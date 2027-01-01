@@ -54,3 +54,28 @@ above `aosp/android15-release` (`AUDIT_STATUS=clean`, exit 0).
 Self-test: 27/28. The 15 denylist prefixes match 212 source entries, but the
 retained log did not verify skips for both Zygote PIDs. Round 22 will check
 SELinux and log retention; the cause is unconfirmed.
+
+## Round 23
+
+Cuttlefish booted with `ro.droidless.round=23`, SELinux enforcing, 261 Binder
+services, zero `FATAL EXCEPTION` entries and `droidless-devcheck.sh` exit 0.
+[Settings](../screenshots/droidless-round23-settings.png) and
+[Home](../screenshots/droidless-round23-home.png) were captured from the live
+guest. The Round-23 framework commit null-guards `DreamManagerInternal`
+callers, keeps the `DreamManager` client registered with an `IDreamManager`
+no-op stub, and gates Tier-5 optional services behind
+`config_droidless_enable_*`. The Cuttlefish overlay keeps `dreams`,
+`credential`, `app_search`, `location_time_zone_manager` and `graphicsstats`
+off; `autofill`, `app_hibernation`, `biometric`, `fingerprint`, `face` and
+`auth` stay on because their framework consumers require non-null managers.
+
+| Home sample (KiB) | Round 21 | Round 23 |
+| --- | ---: | ---: |
+| `system_server` Java / native heap PSS | 19,820 / 26,572 | 26,320 / 26,880 |
+| `system_server` total PSS / RSS | 220,734 / 400,428 | 217,006 / 403,340 |
+| `zygote64` PSS / RSS | — | 32,871 / 183,312 |
+| `zygote` PSS / RSS | — | 78,185 / 174,500 |
+
+Self-test: 28/28 passed (`AUDIT_STATUS=clean`, 14/14 AOSP projects clean,
+`zygote64=530 zygote=531 skipped=443 each`, 0 SELinux denials). Idle sample:
+370 tasks, loadavg1 0.40, `system_server` 187 threads.
