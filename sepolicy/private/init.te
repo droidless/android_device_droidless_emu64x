@@ -1,2 +1,3 @@
-# Cuttlefish init configures these tracefs instances during boot.
-allow init { debugfs_bootreceiver_tracing debugfs_wifi_tracing }:dir write;
+# init's write builtin uses O_CREAT on the existing tracefs event enable
+# nodes. Tracefs checks write and add_name on the two parent directories.
+allow init { debugfs_bootreceiver_tracing debugfs_wifi_tracing }:dir { write add_name };
