@@ -102,5 +102,5 @@ Fresh live captures: [Home](../screenshots/droidless-round25-home.png) and [Sett
 
 The framework changes null-guard disabled biometric service results and callbacks. Device changes remove denied init tunable writes and add `android.media.MediaRouter` to the preload denylist. The self-test essential-app list omits intentionally removed Contacts and DocumentsUI while retaining ContactsProvider; both omitted packages are absent from the guest.
 
-The captured boot kernel log still contains two init tracefs AVC denials (`error_report_end` and `cfg80211_gtk_rekey_notify`) plus a failed `/sys/block/zram0/queue/scheduler` write. The current self-test counts only the text `SELinux permission check failed`, so its SELinux PASS does not prove zero AVCs. These three boot findings remain unresolved in this image.
+The Round 26 framework commit exports the three new gate booleans in `core/res/res/values/symbols.xml`, matching the product resources and SystemServer references. Its first build attempt failed at compile time because these symbols were missing; the corrected build is in progress. The device commit includes the private tracefs policy, Round 26 marker, and first-boot private-notification default. Live Round 26 boot, test, and screenshot evidence will be recorded after the corrected artifact is verified.
 
