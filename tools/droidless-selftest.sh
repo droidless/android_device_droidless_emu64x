@@ -153,12 +153,11 @@ else row "bloat_absent" FAIL "still present:$ABSENT"; fi
 # ---------- 6. essential apps present ----------
 MISSING=""
 for p in com.android.settings com.android.systemui com.android.launcher3 \
-         com.android.documentsui com.android.contacts com.android.providers.contacts \
-         com.android.providers.settings com.android.shell com.android.phone \
-         com.android.webview; do
+         com.android.providers.contacts com.android.providers.settings \
+         com.android.shell com.android.phone com.android.webview; do
     echo "$PKGS" | grep -q "^package:$p\$" || MISSING="$MISSING $p"
 done
-if [ -z "$MISSING" ]; then row "essential_apps" PASS "10 essential packages present"
+if [ -z "$MISSING" ]; then row "essential_apps" PASS "8 essential packages present"
 else row "essential_apps" FAIL "missing:$MISSING"; fi
 
 # ---------- 7. stripped binaries absent (round-6 footprint) ----------

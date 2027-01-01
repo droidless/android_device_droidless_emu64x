@@ -59,7 +59,8 @@ def main():
 
     boot = boot_id()
     archive = args.root / 'logs' / f'zygote-{boot}.log'
-    log = shell('logcat', '-b', 'events', '-d', '-v', 'threadtime', '-s', 'droidless_zygote_preload_skipped:I')
+    # The init action emits through liblog's main buffer, not the events buffer.
+    log = shell('logcat', '-b', 'all', '-d', '-v', 'threadtime')
     if args.capture:
         if not EVENT.search(log) or boot != boot_id():
             raise ValueError('no current preload events')
