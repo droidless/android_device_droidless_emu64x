@@ -111,7 +111,7 @@ else row "ab_partitions" FAIL "only $UUID_OK/4 A/B partitions in by-name"; fi
 
 # U-Boot marker: kernel log line (if the host captured one for this instance)
 KLOG=""
-for f in "$ROOT/cf-host/cuttlefish/instances/cvd-1/kernel.log" "$ROOT/logs/kernel.log"; do
+for f in "$ROOT/cf-host/cuttlefish/instances/cvd-1/logs/kernel.log" "$ROOT/cf-host/cuttlefish/instances/cvd-1/kernel.log" "$ROOT/logs/kernel.log"; do
     [ -r "$f" ] && KLOG="$f" && break
 done
 if [ -n "$KLOG" ] && grep -q "U-Boot 2024" "$KLOG" 2>/dev/null; then
@@ -222,7 +222,8 @@ fi
 # Kernel buffers can roll over; use the full host capture when available.
 SELINUX_ALLOW=""
 if [ -n "$KLOG" ] && [ -r "$KLOG" ]; then
-    SELINUX_DENY="$(grep -Ec 'avc: +denied.*comm="init"|SELinux permission check failed' "$KLOG" 2>/dev/null || true)"
+    SELINUX_DENY="$(grep -Ec 'avc: +denied|SELinux permission check failed' "$KLOG" 2>/dev/null || true)"
+    AUDIT_LOST="$(grep -Ec 'audit_lost=[1-9]|audit: rate limit exceeded|audit: backlog limit exceeded' "$KLOG" 2>/dev/null || true)"
     SELINUX_SRC="$(basename "$KLOG")"
 else
     SELINUX_DENY="$(sh_dev 'su 0 dmesg 2>/dev/null | grep -Ec "avc: +denied.*comm=\\\"init\\\"|SELinux permission check failed"' || true)"
@@ -232,8 +233,9 @@ fi
 case "$SELINUX_DENY" in
     ''|*[!0-9]*) row "selinux_boot_audit" FAIL "$SELINUX_SRC: unreadable SELinux denial count" ;;
     0) if [ -n "$SELINUX_ALLOW" ]; then row "selinux_boot_audit" FAIL "$SELINUX_ALLOW"
-       else row "selinux_boot_audit" PASS "$SELINUX_SRC: 0 SELinux permission check failed"; fi ;;
-    *) row "selinux_boot_audit" FAIL "$SELINUX_SRC: $SELINUX_DENY SELinux permission check failed" ;;
+       elif [ "${AUDIT_LOST:-9}" != 0 ]; then row "selinux_boot_audit" FAIL "$SELINUX_SRC: ${AUDIT_LOST:-unreadable} audit loss/rate-limit markers"
+       else row "selinux_boot_audit" PASS "$SELINUX_SRC: 0 AVC denials and 0 audit-loss markers"; fi ;;
+    *) row "selinux_boot_audit" FAIL "$SELINUX_SRC: $SELINUX_DENY AVC/SELinux denials; audit loss markers=${AUDIT_LOST:-unreadable}" ;;
 esac
 
 # Round 12: check effective runtime state, not just build.prop or settings writes.

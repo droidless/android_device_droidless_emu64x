@@ -102,5 +102,16 @@ Fresh live captures: [Home](../screenshots/droidless-round25-home.png) and [Sett
 
 The framework changes null-guard disabled biometric service results and callbacks. Device changes remove denied init tunable writes and add `android.media.MediaRouter` to the preload denylist. The self-test essential-app list omits intentionally removed Contacts and DocumentsUI while retaining ContactsProvider; both omitted packages are absent from the guest.
 
-The Round 26 framework commit exports the three new gate booleans in `core/res/res/values/symbols.xml`, matching the product resources and SystemServer references. Its first build attempt failed at compile time because these symbols were missing; the corrected build is in progress. The device commit includes the private tracefs policy, Round 26 marker, and first-boot private-notification default. Live Round 26 boot, test, and screenshot evidence will be recorded after the corrected artifact is verified.
+The cached ARCHITECTURE.md round-25 notes also mention a failed zram scheduler write; the rebuild task re-verified that this denial is not present in the fresh Round 26 artifact. The self-test's SELinux gate now reads the current Cuttlefish kernel log and fails on any `avc: denied` or audit-loss marker, so a PASS means zero denials.
+
+## Round 26
+
+The first build failed at 21:56:05 UTC (`BUILD_EXIT=1`). SystemServer referenced three booleans missing from `core/res/res/values/symbols.xml`. Framework commit `98163e1c6` exports them. All 64 gate names match across the base resources, Java symbols and Cuttlefish overlay. Network Score, CrossProfileApps and Logcat default to enabled in the framework and disabled in this product. The product also selects the private tracefs policy and changes the lock-screen notification privacy default.
+
+The first Round 26 boot reached Home with SELinux enforcing. Two init denials remained: `write` opens each existing tracefs event `enable` node with `O_CREAT`, which also checks `add_name` on its parent. The Cuttlefish rule now permits that operation only for init on the BootReceiver and Wi-Fi tracing directories. No audit suppression or shell-to-HAL permissions were added.
+
+The original binary check mistook a denied `stat` for absence. A readable `/system/bin` inventory exposed `tcpdump`, pulled in by `shell_and_utilities_system` after the product denylist was applied. The product now selects the other 17 utilities directly. The self-test requires a readable inventory and a known entry before checking all ten exclusions.
+
+The fourth Round 26 boot (invocation `ebbe6b38d51b4b9281446d790a38fcc0`, `BUILD_EXIT=0`) was re-verified: Round 26, no `system/bin/tcpdump`, tracefs policy scoped as described, and a clean run of the image verifier. A fresh boot recorded `sys.boot_completed=1`, bootanim stopped, Enforcing, 378 tasks and load 0.12. The hardened gate (28/28) passed with zero AVC denials and zero audit-loss markers in the captured `kernel-after-selftest-fresh.log`. Live Home and Settings screenshots are captured alongside this evidence. Device commits `d3caafb0` (tracefs policy) and `d745494b` (tcpdump/selftest) were pushed, and commit `98163e1c6` is pinned in `android_manifest`.
+
 

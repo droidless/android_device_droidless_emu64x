@@ -164,7 +164,7 @@ rep = {
   "slot_successful": {"1": True, "0": False}.get(successful),
   "healthy": health == "0",
   "by_name": sh("ls -l /dev/block/by-name 2>/dev/null | head -40"),
-  "mounts": sh("mount | grep -E ' /(system|vendor|product)| /data ' | head -10"),
+  "mounts": sh("cat /proc/mounts | grep -E ' /(system|vendor|product)| /data ' | head -10"),
 }
 print(json.dumps(rep, indent=2, sort_keys=True))
 PY
@@ -216,7 +216,7 @@ sh 'ls /dev/block/mapper 2>/dev/null' | head -20 | sed 's/^/    /'
 
 echo
 echo "-- mounts ---"
-sh 'mount | grep -E " /(system|vendor|product|data) " ' | sed 's/^/    /' | head -8
+sh 'cat /proc/mounts | grep -E " /(system|vendor|product|data) " ' | sed 's/^/    /' | head -8
 
 echo
 echo "-- fastboot / fastbootd readiness ---"
