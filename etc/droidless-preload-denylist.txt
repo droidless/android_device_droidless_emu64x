@@ -34,6 +34,7 @@ android.os.SystemUpdateManager
 # Round 25: Tier-7 stacks disabled on Cuttlefish (media_router, grammatical
 # inflection, midi). Prefixes verified present in preloaded-classes.
 android.app.GrammaticalInflectionManager
+android.media.MediaRouter
 android.media.MediaRouter2
 android.media.MediaRouterClientState
 android.media.midi.
