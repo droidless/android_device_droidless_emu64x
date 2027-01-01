@@ -162,15 +162,20 @@ if [ -z "$MISSING" ]; then row "essential_apps" PASS "8 essential packages prese
 else row "essential_apps" FAIL "missing:$MISSING"; fi
 
 # ---------- 7. stripped binaries absent (round-6 footprint) ----------
-BINHITS=""
-for b in incidentd profcollectd bugreport bugreportz dumpstate layertracegenerator \
-         simpleperf tcpdump idlcli evemu-record; do
-    if sh_dev "test -e /system/bin/$b && echo yes" | grep -q yes; then
-        BINHITS="$BINHITS $b"
-    fi
-done
-if [ -z "$BINHITS" ]; then row "stripped_binaries" PASS "10 userdebug tools absent"
-else row "stripped_binaries" FAIL "still present:$BINHITS"; fi
+# An unprivileged stat can return EACCES on a present tcpdump_exec file.
+# Use one complete directory listing and require a known entry as a control.
+if SYSBIN=$("$ADB" -s "$SERIAL" shell 'su 0 ls -1 /system/bin' 2>/dev/null) &&
+   grep -Fxq sh <<< "${SYSBIN//$'\r'/}"; then
+    BINHITS=""
+    for b in incidentd profcollectd bugreport bugreportz dumpstate layertracegenerator \
+             simpleperf tcpdump idlcli evemu-record; do
+        if grep -Fxq "$b" <<< "${SYSBIN//$'\r'/}"; then BINHITS="$BINHITS $b"; fi
+    done
+    if [ -z "$BINHITS" ]; then row "stripped_binaries" PASS "10 userdebug tools absent"
+    else row "stripped_binaries" FAIL "still present:$BINHITS"; fi
+else
+    row "stripped_binaries" FAIL "unreadable /system/bin inventory"
+fi
 
 # ---------- 8. media footprint (round 6) ----------
 RONGS="$(sh_dev 'ls /product/media/audio/ringtones 2>/dev/null | wc -l')"

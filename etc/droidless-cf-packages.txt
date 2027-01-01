@@ -4,3 +4,5 @@ com.android.hardware.secure_element
 SecureElement
 # No online App Links agent on the offline profile. APK verification stays enabled.
 StatementService
+# The product selects the system shell utilities individually, without tcpdump.
+shell_and_utilities_system

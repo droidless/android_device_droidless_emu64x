@@ -22,6 +22,12 @@ PRODUCT_ARTIFACT_PATH_REQUIREMENT_ALLOWED_LIST += product/etc/init/init.droidles
 # The Cuttlefish product selects its own BoardConfig; add init tracefs policy here.
 PRODUCT_PRIVATE_SEPOLICY_DIRS += device/droidless/sepolicy/private
 
+# shell_and_utilities_system requires tcpdump transitively, after the product
+# denylist runs. Keep its other Android 15 members, including the ADB shell.
+PRODUCT_PACKAGES += \
+    auditctl awk bc bzip2 fsck.exfat ldd logwrapper mini-keyctl \
+    mkfs.exfat mkshrc newfs_msdos reboot settaskprofile sh toolbox toybox ziptool
+
 # --- round 3: Cuttlefish idle-load fixes ---
 # The Cuttlefish product ships a vendor init.rc that launches a serial logcat
 # forwarder (`logcat -b all -f /dev/hvc2 *:V`) as class main. On this guest it
