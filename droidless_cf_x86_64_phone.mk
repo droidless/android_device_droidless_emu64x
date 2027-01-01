@@ -19,6 +19,8 @@ PRODUCT_ENFORCE_ARTIFACT_PATH_REQUIREMENTS := relaxed
 PRODUCT_ARTIFACT_PATH_REQUIREMENT_ALLOWED_LIST += system/etc/sensitive_pn.xml
 PRODUCT_ARTIFACT_PATH_REQUIREMENT_ALLOWED_LIST += product/etc/init/init.droidless.rc
 
+# The Cuttlefish product selects its own BoardConfig; add init tracefs policy here.
+PRODUCT_PRIVATE_SEPOLICY_DIRS += device/droidless/sepolicy/private
 
 # --- round 3: Cuttlefish idle-load fixes ---
 # The Cuttlefish product ships a vendor init.rc that launches a serial logcat
@@ -92,7 +94,7 @@ PRODUCT_SYSTEM_PROPERTIES += ro.droidless.target=droidless_cf_x86_64_phone
 # empty in rounds 6-8 even though the file carried the line.
 PRODUCT_PRODUCT_PROPERTIES += \
     ro.droidless.sim=real_device \
-    ro.droidless.round=25 \
+    ro.droidless.round=26 \
     ro.droidless.footprint=minimal \
     ro.droidless.power.round=5 \
     ro.droidless.doze.tuned=1

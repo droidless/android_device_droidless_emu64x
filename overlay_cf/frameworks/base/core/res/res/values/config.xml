@@ -66,6 +66,10 @@
     <bool name="config_droidless_enable_virtualdevice">false</bool>
     
     <!-- Round 25: Tier-7 unused services disabled on Cuttlefish. -->
+    <bool name="config_droidless_enable_network_score">false</bool>
+    <bool name="config_droidless_enable_crossprofileapps">false</bool>
+    <bool name="config_droidless_enable_logcat">false</bool>
+    <!-- Preserve local platform services that own device state or have mandatory callers. -->
     <bool name="config_droidless_enable_powerstats">false</bool>
     <bool name="config_droidless_enable_remote_provisioning">false</bool>
     <bool name="config_droidless_enable_search">false</bool>
