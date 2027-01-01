@@ -38,7 +38,7 @@
     <bool name="config_droidless_enable_backup">false</bool>
     <bool name="config_droidless_enable_blob_store">false</bool>
     <bool name="config_droidless_enable_country_detector">false</bool>
-    <bool name="config_droidless_enable_media_router">true</bool>
+    <bool name="config_droidless_enable_media_router">false</bool>
     <bool name="config_droidless_enable_otadexopt">false</bool>
     <bool name="config_dreamsSupported">false</bool>
 
@@ -49,10 +49,10 @@
     <bool name="config_droidless_enable_app_hibernation">true</bool>
     <bool name="config_droidless_enable_location_time_zone_manager">false</bool>
     <bool name="config_droidless_enable_graphicsstats">false</bool>
-    <bool name="config_droidless_enable_biometric">true</bool>
-    <bool name="config_droidless_enable_fingerprint">true</bool>
-    <bool name="config_droidless_enable_face">true</bool>
-    <bool name="config_droidless_enable_auth">true</bool>
+    <bool name="config_droidless_enable_biometric">false</bool>
+    <bool name="config_droidless_enable_fingerprint">false</bool>
+    <bool name="config_droidless_enable_face">false</bool>
+    <bool name="config_droidless_enable_auth">false</bool>
     <!-- Round 24: Tier-6 unused/telemetry services disabled on Cuttlefish. -->
     <bool name="config_droidless_enable_app_integrity">false</bool>
     <bool name="config_droidless_enable_connmetrics">false</bool>
@@ -64,4 +64,14 @@
     <bool name="config_droidless_enable_people">false</bool>
     <bool name="config_droidless_enable_system_update">false</bool>
     <bool name="config_droidless_enable_virtualdevice">false</bool>
+    
+    <!-- Round 25: Tier-7 unused services disabled on Cuttlefish. -->
+    <bool name="config_droidless_enable_powerstats">false</bool>
+    <bool name="config_droidless_enable_remote_provisioning">false</bool>
+    <bool name="config_droidless_enable_search">false</bool>
+    <bool name="config_droidless_enable_dock_observer">false</bool>
+    <bool name="config_droidless_enable_midi">false</bool>
+    <bool name="config_droidless_enable_grammatical_inflection">false</bool>
+    <bool name="config_droidless_enable_attestation_verification">false</bool>
+    <bool name="config_droidless_enable_restrictions">false</bool>
 </resources>

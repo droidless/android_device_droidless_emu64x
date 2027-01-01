@@ -185,3 +185,17 @@ on boot
     write /proc/sys/vm/dirty_expire_centisecs 6000
     write /proc/sys/vm/page-cluster 0
     write /proc/sys/kernel/sched_autogroup_enabled 0
+
+# --- round 25: GrapheneOS-aligned kernel hardening (verified on the CF kernel) ---
+# kptr_restrict=2 hides kernel pointers from all readers; dmesg_restrict=1 keeps
+# the kernel ring private; perf_event_paranoid=3 and unprivileged_bpf_disabled=1
+# close the perf/BPF attack surface; bpf_jit_harden=2 hardens JIT spraying.
+# All writes go through init (u:r:init:s0) — the same context as the existing
+# /proc/sys writes above, so no new SELinux denial is introduced.
+on late_start
+    write /proc/sys/kernel/kptr_restrict 2
+    write /proc/sys/kernel/dmesg_restrict 1
+    write /proc/sys/kernel/perf_event_paranoid 3
+    write /proc/sys/kernel/unprivileged_bpf_disabled 1
+    write /proc/sys/net/core/bpf_jit_harden 2
+    write /proc/sys/vm/unprivileged_userfaultfd 0

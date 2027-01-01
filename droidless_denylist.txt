@@ -308,3 +308,27 @@ traceroute6
 # libraries/services, evdev input stack and all Cuttlefish transport code.
 idlcli
 evemu-record
+
+# --- round 25: idle background app processes (boot-spawned receivers/services) ---
+# Every entry below is recorded in the Round 25 am_proc_start log. Kept intact:
+# ContactsProvider (Bluetooth PBAP), Bluetooth, GceService, WebView, Launcher3,
+# Settings, SystemUI, PermissionController, NetworkStack, MediaProvider.
+# CellBroadcastServiceModulePlatform is the telephony_system CellBroadcast APK
+# (overrides com.android.cellbroadcast) — no cell broadcasts on the bench.
+CellBroadcastAppPlatform
+# Provision (system_ext) is the SETUP_WIZARD/launcher home fallback; no wizard.
+Provision
+# ManagedProvisioning: no device-owner/DPC provisioning flow on this guest.
+ManagedProvisioning
+# CarrierConfig: DefaultCarrierConfigService is bound by TelephonyManager; the
+# carrier config provider stays shipped where a loader requires it, so only the
+# standalone app module is dropped.
+CarrierConfig
+# KeyChain: certificate-install UI. Keystore2 keeps working without the app.
+KeyChain
+# DocumentsUI (Files): its manifest spawns a process at boot for a launcher
+# activity; no external-storage browser is exposed on this guest.
+DocumentsUI
+# Contacts (the app, NOT ContactsProvider): PBAP serves contacts read-only from
+# the provider, so the UI app is not needed on a headless bench.
+Contacts
