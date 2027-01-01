@@ -79,3 +79,17 @@ off; `autofill`, `app_hibernation`, `biometric`, `fingerprint`, `face` and
 Self-test: 28/28 passed (`AUDIT_STATUS=clean`, 14/14 AOSP projects clean,
 `zygote64=530 zygote=531 skipped=443 each`, 0 SELinux denials). Idle sample:
 370 tasks, loadavg1 0.40, `system_server` 187 threads.
+
+## Round 24
+
+Cuttlefish booted with `ro.droidless.round=24`, SELinux enforcing, 249–250
+Binder services, zero `FATAL EXCEPTION` entries, `droidless-devcheck.sh`
+exit 0 and `droidless-selftest.sh` 28/28. [Settings](../screenshots/droidless-round24-settings.png)
+and [Home](../screenshots/droidless-round24-home.png) were captured from the
+live guest. The Round-24 framework commits register `SliceManager`
+unconditionally, null-guard slice arrays and the keyguard slice provider, and
+return a non-null `VirtualDeviceManager` fallback for the SystemUI Dagger
+provider. The Cuttlefish overlay keeps `slice`,
+`virtualdevice`, `app_integrity`, `connmetrics`, `dropbox`, `textclassification`,
+`textservices`, `soundtrigger`, `people` and `system_update` off. The preload
+policy is trimmed to 31 matching prefixes (506 skipped classes per Zygote).
