@@ -28,11 +28,6 @@ android.hardware.hdmi.
 android.hardware.ConsumerIrManager
 android.service.autofill.
 android.service.textclassifier.
-android.service.slice.
-android.service.people.
-android.service.soundtrigger.
-android.service.systemupdate
-android.service.companion.
 android.app.slice.
 android.os.DropBoxManager
 android.os.SystemUpdateManager
