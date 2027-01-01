@@ -93,3 +93,14 @@ provider. The Cuttlefish overlay keeps `slice`,
 `virtualdevice`, `app_integrity`, `connmetrics`, `dropbox`, `textclassification`,
 `textservices`, `soundtrigger`, `people` and `system_update` off. The preload
 policy is trimmed to 31 matching prefixes (506 skipped classes per Zygote).
+
+## Round 25
+
+The rebuilt image booted with `ro.droidless.round=25`, `sys.boot_completed=1`, SELinux enforcing and 234 Binder services. The crash buffer contained zero `FATAL EXCEPTION` entries. The fresh-guest self-test passed 28/28, `droidless-devcheck.sh` exited 0, and the 14-project AOSP rebase audit reported `AUDIT_STATUS=clean`. It measured 364 tasks, load average 0.24, and preload evidence of 531 `zygote64` and 532 `zygote` entries, with 541 skipped classes per Zygote. A settled sample measured 165 `system_server` threads, 189,981 KiB PSS, 357,768 KiB RSS and zero swap.
+
+Fresh live captures: [Home](../screenshots/droidless-round25-home.png) and [Settings](../screenshots/droidless-round25-settings.png). Settings initially exited because the guest was not provisioned; setting `device_provisioned=1` and `user_setup_complete=1` allowed the Settings homepage to remain foreground for capture.
+
+The framework changes null-guard disabled biometric service results and callbacks. Device changes remove denied init tunable writes and add `android.media.MediaRouter` to the preload denylist. The self-test essential-app list omits intentionally removed Contacts and DocumentsUI while retaining ContactsProvider; both omitted packages are absent from the guest.
+
+The captured boot kernel log still contains two init tracefs AVC denials (`error_report_end` and `cfg80211_gtk_rekey_notify`) plus a failed `/sys/block/zram0/queue/scheduler` write. The current self-test counts only the text `SELinux permission check failed`, so its SELinux PASS does not prove zero AVCs. These three boot findings remain unresolved in this image.
+

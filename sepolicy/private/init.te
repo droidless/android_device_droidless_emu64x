@@ -1,0 +1,2 @@
+# Cuttlefish init configures these tracefs instances during boot.
+allow init { debugfs_bootreceiver_tracing debugfs_wifi_tracing }:dir write;

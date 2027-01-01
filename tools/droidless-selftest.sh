@@ -144,10 +144,11 @@ ABSENT=""
 for p in com.android.cts.ctsshim com.android.cts.priv.ctsshim com.android.wifi.dialog \
          com.android.mtp com.android.devicelockcontroller com.android.rkpdapp \
          com.android.dynsystem com.android.sharedstoragebackup \
-         com.google.android.telephony.satellite com.android.virtualization.vmlauncher; do
+         com.google.android.telephony.satellite com.android.virtualization.vmlauncher \
+         com.android.documentsui com.android.contacts; do
     if echo "$PKGS" | grep -q "^package:$p\$"; then ABSENT="$ABSENT $p"; fi
 done
-if [ -z "$ABSENT" ]; then row "bloat_absent" PASS "10 stripped packages absent"
+if [ -z "$ABSENT" ]; then row "bloat_absent" PASS "12 stripped packages absent, including Contacts and DocumentsUI"
 else row "bloat_absent" FAIL "still present:$ABSENT"; fi
 
 # ---------- 6. essential apps present ----------
@@ -216,10 +217,10 @@ fi
 # Kernel buffers can roll over; use the full host capture when available.
 SELINUX_ALLOW=""
 if [ -n "$KLOG" ] && [ -r "$KLOG" ]; then
-    SELINUX_DENY="$(grep -c 'SELinux permission check failed' "$KLOG" 2>/dev/null || true)"
+    SELINUX_DENY="$(grep -Ec 'avc: +denied.*comm="init"|SELinux permission check failed' "$KLOG" 2>/dev/null || true)"
     SELINUX_SRC="$(basename "$KLOG")"
 else
-    SELINUX_DENY="$(sh_dev 'su 0 dmesg 2>/dev/null | grep -c "SELinux permission check failed"' || true)"
+    SELINUX_DENY="$(sh_dev 'su 0 dmesg 2>/dev/null | grep -Ec "avc: +denied.*comm=\\\"init\\\"|SELinux permission check failed"' || true)"
     SELINUX_SRC="guest dmesg"
     SELINUX_ALLOW="no host kernel log; guest ring may omit early boot"
 fi
