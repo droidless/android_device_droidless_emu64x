@@ -2431,3 +2431,11 @@ The name-only Binder census counted 216 services after the soak and 217 after th
 `droidless-selftest.sh` passed 28/28 (358 tasks, one-minute load 0.07). `droidless-devcheck.sh` exited 0. The 14-project rebase audit reported `AUDIT_STATUS=clean`. All six target-SDK 27/35 NSC and disabled-client probes passed: legacy, modern, explicit allow and deny, domains and base. Both Zygotes skipped 600 classes. After UI capture, `system_server` had 183 threads, 209,046 KiB PSS and 388,152 KiB RSS. Fresh screenshots show the Launcher3 Home screen and Settings homepage.
 
 Live screenshots: [Home](screenshots/droidless-round27-home.png) · [Settings](screenshots/droidless-round27-settings.png)
+
+## Round 28 clean-boot acceptance
+
+The final Round 28 image booted at 2027-01-02 11:00 UTC with boot ID `693f5849-c23b-4c31-bcab-bdc89e4bc3df`, `ro.droidless.round=28`, `sys.boot_completed=1`, SELinux Enforcing and boot animation stopped. During the 190-second settled soak, `system_server` remained PID 755 (156 threads; 213,313 KiB PSS, 383,472 KiB RSS). The self-test measured 381 tasks and one-minute load 0.28; the crash buffer contained zero fatal exceptions. `buried_eth0` remained present and no cell-broadcast receiver was running.
+
+The acceptance gate passed 28/28, devcheck exited 0, and the Tier-10 configuration had 205 registered Binder services in the name-only census. The exact fresh-boot kernel log had zero AVC denials and zero audit-loss markers; the 15-project rebase audit reported `AUDIT_STATUS=clean`. Both Zygotes passed the preload check (`zygote64=530`, `zygote=531`, `skipped=653 each`). All six NSC probes passed: legacy, modern, allow, deny, domains and base. The Scudo zero-on-free probe passed at 64, 256, 1024 and 4096 bytes (`freed_nonzero=0` for every size).
+
+Verified sysctls: `kernel.perf_event_paranoid=3`, `kernel.kptr_restrict=2`, `kernel.dmesg_restrict=1`, `kernel.unprivileged_bpf_disabled=0`, `kernel.sysrq=0`, `net.ipv4.conf.all.rp_filter=1`, IPv4 and IPv6 `accept_redirects=0`, and `net.ipv4.icmp_echo_ignore_broadcasts=1`. The lockscreen auto-reboot path was exercised; the kernel log records `reboot,droidless-lock-timeout`. Round 28 UI captures: [Home](screenshots/droidless-round28-home.png) · [Settings app-drawer launch screen](screenshots/droidless-round28-settings.png).

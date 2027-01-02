@@ -121,6 +121,12 @@ reported `AUDIT_STATUS=clean`. Fresh Home and Settings screenshots are
 Fresh live captures: [Home](../screenshots/droidless-round27-home.png) and
 [Settings](../screenshots/droidless-round27-settings.png).
 
+## Round 28 acceptance
+
+The final image booted with Round 28, boot completed, SELinux Enforcing and the UI running. A 190-second settled soak held `system_server` at PID 755 (156 threads, 213,313 KiB PSS and 383,472 KiB RSS); task count was 381 and load 0.28. Acceptance passed 28/28, devcheck exited 0, and the name-only Binder census found 205 services. The exact boot kernel log contained zero AVC denials and audit-loss markers; the 15-project rebase audit was `AUDIT_STATUS=clean`.
+
+All six NSC probes passed (legacy, modern, allow, deny, domains and base), and Scudo zero-on-free passed at 64, 256, 1024 and 4096 bytes. Verified sysctls: `kernel.perf_event_paranoid=3`, `kernel.kptr_restrict=2`, `kernel.dmesg_restrict=1`, `kernel.unprivileged_bpf_disabled=0`, `kernel.sysrq=0`, `net.ipv4.conf.all.rp_filter=1`, IPv4/IPv6 `accept_redirects=0`, and `net.ipv4.icmp_echo_ignore_broadcasts=1`. The Tier-10 configuration booted with 205 named Binder services. The lockscreen auto-reboot path recorded `reboot,droidless-lock-timeout`. Both Zygotes reported 653 skipped classes. Round 28 UI captures: [Home](../screenshots/droidless-round28-home.png) and [Settings app-drawer launch screen](../screenshots/droidless-round28-settings.png).
+
 Round 27 framework source commits (mirror `repos/android_frameworks_base`
 kept file-for-file identical) add the `config_droidless_disallow_cleartext_by_default`
 NetworkSecurityConfig policy, Tier-9 SystemServer gates and AIDL `.Default()`

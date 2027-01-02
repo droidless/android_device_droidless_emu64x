@@ -280,7 +280,7 @@ TOOLS="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 AUDIT_OUT="$(DROIDLESS_ROOT="$ROOT" "$TOOLS/droidless-rebase-audit.sh" 2>&1)"
 AUDIT_RC=$?
 if [ "$AUDIT_RC" -eq 0 ] && printf '%s\n' "$AUDIT_OUT" | grep -qx 'AUDIT_STATUS=clean'; then
-    row "aosp_rebase_audit" PASS 'all 14 modified projects clean and upgrade-based'
+    row "aosp_rebase_audit" PASS 'all 15 modified projects clean and upgrade-based'
 else
     row "aosp_rebase_audit" FAIL "rc=$AUDIT_RC: $(printf '%s\n' "$AUDIT_OUT" | tail -1)"
 fi

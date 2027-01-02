@@ -102,7 +102,7 @@ def build():
 
 
 def verify():
-    assert run(*ADB,'shell','getprop','ro.droidless.round')=='27'
+    assert run(*ADB,'shell','getprop','ro.droidless.round')=='28'
     failures=[]
     for name, sdk, attrs, expected in CASES:
         pkg=package(name)
