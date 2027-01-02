@@ -24,6 +24,8 @@
         <item>captive_portal_detection_enabled=0</item>
         <item>send_action_app_error=0</item>
         <item>upload_log_pref=0</item>
+        <item>package_verifier_enable=0</item>
+        <item>adb_wifi_enabled=0</item>
         <item>network_recommendations_enabled=0</item>
         <item>adaptive_battery_management_enabled=0</item>
         <item>network_avoid_bad_wifi=0</item>
@@ -39,5 +41,9 @@
         <item>backup_scheduling_enabled=0</item>
         <item>accessibility_display_inversion_enabled=0</item>
         <item>bugreport_in_power_menu=0</item>
+    </string-array>
+
+    <string-array name="droidless_system_defaults" translatable="false">
+        <item>show_password=0</item>
     </string-array>
 </resources>

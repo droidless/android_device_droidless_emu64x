@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<config>
+    <!-- Virtual CF only: do not start the APEX UI for SIM/boot broadcasts.
+         Keep the APEX, phone-side service and its permissions installed. -->
+    <component-override package="com.android.cellbroadcastreceiver.module">
+        <component class="com.android.cellbroadcastreceiver.CellBroadcastReceiver" enabled="false" />
+    </component-override>
+</config>

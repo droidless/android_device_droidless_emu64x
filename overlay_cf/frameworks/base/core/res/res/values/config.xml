@@ -78,4 +78,16 @@
     <bool name="config_droidless_enable_grammatical_inflection">false</bool>
     <bool name="config_droidless_enable_attestation_verification">false</bool>
     <bool name="config_droidless_enable_restrictions">false</bool>
+    <bool name="config_droidless_disallow_cleartext_by_default">true</bool>
+    <bool name="config_droidless_enable_network_time_update">false</bool>
+    <bool name="config_droidless_enable_vcn">false</bool>
+    <bool name="config_droidless_enable_lights">false</bool>
+    <bool name="config_droidless_enable_external_vibrator">false</bool>
+    <bool name="config_droidless_enable_cpu_monitor">false</bool>
+    <bool name="config_droidless_enable_runtime_diagnostics">false</bool>
+    <bool name="config_droidless_enable_update_lock">false</bool>
+    <bool name="config_droidless_enable_hardware_properties">false</bool>
+    <bool name="config_droidless_enable_dbinfo">false</bool>
+    <bool name="config_droidless_enable_cacheinfo">false</bool>
+    <bool name="config_droidless_enable_media_resource_monitor">false</bool>
 </resources>

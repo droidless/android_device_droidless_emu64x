@@ -100,7 +100,7 @@ PRODUCT_SYSTEM_PROPERTIES += ro.droidless.target=droidless_cf_x86_64_phone
 # empty in rounds 6-8 even though the file carried the line.
 PRODUCT_PRODUCT_PROPERTIES += \
     ro.droidless.sim=real_device \
-    ro.droidless.round=26 \
+    ro.droidless.round=27 \
     ro.droidless.footprint=minimal \
     ro.droidless.power.round=5 \
     ro.droidless.doze.tuned=1
@@ -188,5 +188,6 @@ PRODUCT_SYSTEM_SERVER_COMPILER_FILTER := speed
 # Round 12: only the CF profile stops these virtual radios. Do not disturb
 # the boot JARs, vendor VINTF declarations or the HALs used by Bluetooth.
 PRODUCT_COPY_FILES += device/droidless/etc/droidless-unavailable-radios.xml:$(TARGET_COPY_OUT_PRODUCT)/etc/permissions/droidless-unavailable-radios.xml
+PRODUCT_COPY_FILES += device/droidless/etc/droidless-cf-components.xml:$(TARGET_COPY_OUT_PRODUCT)/etc/sysconfig/droidless-cf-components.xml
 PRODUCT_PACKAGE_OVERLAYS += device/droidless/overlay_cf
 PRODUCT_ENFORCE_RRO_EXCLUDED_OVERLAYS += device/droidless/overlay_cf

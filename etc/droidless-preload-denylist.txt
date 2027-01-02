@@ -35,6 +35,10 @@ android.os.SystemUpdateManager
 # inflection, midi). Prefixes verified present in preloaded-classes.
 android.app.GrammaticalInflectionManager
 android.media.MediaRouter
-android.media.MediaRouter2
-android.media.MediaRouterClientState
-android.media.midi.
+# Tier 8/9 and the gated People and SoundTrigger stacks.
+android.net.vcn.
+android.content.pm.CrossProfileApps
+android.net.NetworkScore
+android.hardware.lights.
+android.app.people.
+android.hardware.soundtrigger.
