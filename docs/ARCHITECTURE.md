@@ -104,21 +104,22 @@ The framework changes null-guard disabled biometric service results and callback
 
 The cached ARCHITECTURE.md round-25 notes also mention a failed zram scheduler write; the rebuild task re-verified that this denial is not present in the fresh Round 26 artifact. The self-test's SELinux gate now reads the current Cuttlefish kernel log and fails on any `avc: denied` or audit-loss marker, so a PASS means zero denials.
 
-Round 26 evidence: `logs/round27-95b2e07b-4843-4b0a-8ad7-ed118d605092`
-(probe runs) and the clean final guest `logs/round27-734bb163-2626-4f21-9ec9-14d09812840c`.
-
 ## Round 27
 
-The rebuilt image booted with `ro.droidless.round=27`, `sys.boot_completed=1`
-and SELinux enforcing. The fresh-guest service census used
-`ServiceManager.listServices()` (tools/list_cf_binders.py, no shell calls to
-restricted HALs) and measured 217 live Binder services at a settled sample,
-below the 230 baseline. The crash buffer reported zero `FATAL EXCEPTION`
-entries both early and settled. Fresh-guest self-test passed [28/28](../screenshots/droidless-round27-home.png), `droidless-devcheck.sh` exited 0, and the 14-project AOSP rebase
-audit reported `AUDIT_STATUS=clean`. Preload evidence logged 600 skipped
-classes per Zygote (525 and 526). A settled sample measured 371 tasks, load
-average 0.13, 171 `system_server` threads, 199,044 KiB total PSS and 371,572 KiB
-RSS. Both Ethernet interfaces stayed `eth0`/`eth1` (no `buried_eth0` rename).
+Cuttlefish boot `f882ee03-d800-4cd7-aa35-4e92dce3e571` reached Round 27,
+boot complete and SELinux Enforcing. Restoring the vendor `buried_eth0`
+rename kept `system_server` at PID 753 across a 270-second observation
+and subsequent probes. The crash buffer was empty and the kernel log
+contained zero AVC denials and zero audit-loss markers. The name-only
+Binder census counted 216 services after settling and 217 after probes.
+Self-test passed 28/28, devcheck exited 0 and the 14-project rebase audit
+reported `AUDIT_STATUS=clean`. Fresh Home and Settings screenshots are
+[here](../screenshots/droidless-round27-home.png) and
+[here](../screenshots/droidless-round27-settings.png). Full measurements:
+[Round 27 post-soak verification](../real-device-sim.md#round-27-post-soak-verification).
+
+Fresh live captures: [Home](../screenshots/droidless-round27-home.png) and
+[Settings](../screenshots/droidless-round27-settings.png).
 
 Round 27 framework source commits (mirror `repos/android_frameworks_base`
 kept file-for-file identical) add the `config_droidless_disallow_cleartext_by_default`
@@ -127,19 +128,19 @@ client stubs. Every new `config_droidless_*` bool is declared in both
 `core/res/res/values/config.xml` and `core/res/res/values/symbols.xml` (80
 names), and the SystemUI `FrameworkServicesModule.java` audit retained the
 primary `Vibrator` and `WifiManager` services. Cleartext policy probes installed
-by `adb install --no-incremental --no-streaming` (push, not incremental
-sockets) passed their expected cleartext/service gate masks with zero
-additional kernel AVC or audit-loss markers. The device product keeps the
-app-integrity service active so package verification completes, and API flags
-match the Customizer catalog (79/79). The customizer test suite passed 33/33
-and the API serves 192 features.
+by `adb install --no-incremental --no-streaming` passed expected cleartext and
+service-client masks with zero AVC or audit-loss markers. The product keeps
+Android's app-integrity service active so APK verification completes; API flags
+match the Customizer catalog (79/79). The Customizer suite passed 33/33 and its
+API serves 192 features.
 
-Device commits: tools/list_cf_binders.py + tools/test_cf_binders.py (name-only
-census), check_cf_policy.py push-install fix, `ro.vendor.disable_rename_eth0=true`
-and Android app-integrity opt-out. The Round 27 device revision is pinned in
-`android_manifest`, and verified remote SHA matches are recorded in the
-Round-27 evidence dir.
+The device correction removes the `ro.vendor.disable_rename_eth0` override.
+Cuttlefish vendor init must rename the interface to `buried_eth0`, which the
+reference RIL hardcodes for cellular networking. The corrected device revision and
+framework revision are pinned in `android_manifest`.
 
+
+## Round 26 build history
 
 The first build failed at 21:56:05 UTC (`BUILD_EXIT=1`). SystemServer referenced three booleans missing from `core/res/res/values/symbols.xml`. Framework commit `98163e1c6` exports them. All 64 gate names match across the base resources, Java symbols and Cuttlefish overlay. Network Score, CrossProfileApps and Logcat default to enabled in the framework and disabled in this product. The product also selects the private tracefs policy and changes the lock-screen notification privacy default.
 

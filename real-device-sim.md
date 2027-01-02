@@ -2421,3 +2421,13 @@ ro.fastbootd.enable          false
 - After returning Home: 280 named Binder services; system_server PSS 229,445 kB, Java Heap PSS 26,140 kB, 197 threads.
 - Early task count exceeded the threshold; settled self-test passed 26/26. Devcheck reported slot `_a`, orange boot state, verity and verification enabled. Customizer: 28/28 passed.
 - [Launcher](screenshots/round19-home.png) · [Settings](screenshots/round19-settings.png) · [Architecture](docs/ARCHITECTURE.md)
+
+## Round 27 post-soak verification
+
+The incremental build of `4496f3ffa` completed with `BUILD_EXIT=0` in 5m38s. Cuttlefish boot `f882ee03-d800-4cd7-aa35-4e92dce3e571` reached `sys.boot_completed=1`, Round 27, SELinux Enforcing. On 2027-01-02, `system_server` stayed PID 753 from 03:45:11 through 03:49:41 UTC (270 seconds including a 190-second sleep) and through the subsequent probes and screenshots. No restarts were observed.
+
+The name-only Binder census counted 216 services after the soak and 217 after the APK probes (both below 220). The reference RIL interface `buried_eth0` was present. Ethernet reported `eth1` up but Android had no active default network. No cell-broadcast receiver process or start event was observed. The crash buffer was empty, with no crash/ANR events, SELinux AVC denials or audit-loss markers through the final capture.
+
+`droidless-selftest.sh` passed 28/28 (358 tasks, one-minute load 0.07). `droidless-devcheck.sh` exited 0. The 14-project rebase audit reported `AUDIT_STATUS=clean`. All six target-SDK 27/35 NSC and disabled-client probes passed: legacy, modern, explicit allow and deny, domains and base. Both Zygotes skipped 600 classes. After UI capture, `system_server` had 183 threads, 209,046 KiB PSS and 388,152 KiB RSS. Fresh screenshots show the Launcher3 Home screen and Settings homepage.
+
+Live screenshots: [Home](screenshots/droidless-round27-home.png) · [Settings](screenshots/droidless-round27-settings.png)
