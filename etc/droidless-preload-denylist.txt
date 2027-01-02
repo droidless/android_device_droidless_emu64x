@@ -47,3 +47,6 @@ android.hardware.soundtrigger.
 android.hardware.camera2.impl.
 android.media.soundtrigger.
 android.content.pm.DataLoader
+# Round 29: load optional camera marshalling and utilities on demand.
+android.hardware.camera2.marshal.
+android.hardware.camera2.utils.

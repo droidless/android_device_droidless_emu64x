@@ -33,6 +33,7 @@
         <item>enable_diskstats_logging=0</item>
         <item>disable_window_blurs=1</item>
         <item>animator_duration_scale=0.5</item>
+        <item>droidless_clipboard_auto_clear_ms=60000</item>
     </string-array>
 
     <string-array name="droidless_secure_defaults" translatable="false">
