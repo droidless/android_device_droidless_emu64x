@@ -54,7 +54,8 @@
     <bool name="config_droidless_enable_face">false</bool>
     <bool name="config_droidless_enable_auth">false</bool>
     <!-- Round 24: Tier-6 unused/telemetry services disabled on Cuttlefish. -->
-    <bool name="config_droidless_enable_app_integrity">false</bool>
+    <!-- PackageManager waits for the integrity verdict even without a package verifier. -->
+    <bool name="config_droidless_enable_app_integrity">true</bool>
     <bool name="config_droidless_enable_connmetrics">false</bool>
     <bool name="config_droidless_enable_dropbox">false</bool>
     <bool name="config_droidless_enable_textclassification">false</bool>
@@ -89,5 +90,9 @@
     <bool name="config_droidless_enable_hardware_properties">false</bool>
     <bool name="config_droidless_enable_dbinfo">false</bool>
     <bool name="config_droidless_enable_cacheinfo">false</bool>
+    <bool name="config_droidless_enable_gfxinfo">false</bool>
+    <bool name="config_droidless_enable_cpuinfo">false</bool>
+    <bool name="config_droidless_enable_system_server_dumper">false</bool>
+    <bool name="config_droidless_enable_resources_dump">false</bool>
     <bool name="config_droidless_enable_media_resource_monitor">false</bool>
 </resources>
