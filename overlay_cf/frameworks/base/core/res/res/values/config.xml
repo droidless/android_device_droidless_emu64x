@@ -104,7 +104,8 @@
     <bool name="config_droidless_enable_device_storage_dump">false</bool>
     <bool name="config_droidless_enable_camera_proxy">false</bool>
     <bool name="config_droidless_enable_security_state">false</bool>
-    <bool name="config_droidless_enable_data_loader">false</bool>
+    <!-- Native IncrementalService requires DataLoaderManagerService at boot. -->
+    <bool name="config_droidless_enable_data_loader">true</bool>
     <bool name="config_droidless_enable_stats_bootstrap">false</bool>
     <bool name="config_droidless_enable_soundtrigger_middleware">false</bool>
     <bool name="config_droidless_enable_font_update">false</bool>
