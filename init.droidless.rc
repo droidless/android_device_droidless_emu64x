@@ -8,8 +8,7 @@
 # ready after 10 checks: Bluetooth).
 
 on late_start
-    # proc_security: restrict kernel logs and cross-owner link attacks.
-    write /proc/sys/kernel/dmesg_restrict 1
+    # Restrict cross-owner link attacks.
     write /proc/sys/fs/protected_hardlinks 1
     write /proc/sys/fs/protected_symlinks 1
     # Perfetto tracing stack — base_system.mk hard-sets persist.traced.enable=1.
@@ -179,16 +178,16 @@ on boot
     # The Cuttlefish Android SELinux policy denies init writes to these nodes;
     # keep the stock kernel defaults instead of creating boot-time AVCs.
 
-# --- round 25: GrapheneOS-aligned kernel hardening (verified on the CF kernel) ---
-# kptr_restrict=2 hides kernel pointers from all readers; dmesg_restrict=1 keeps
-# the kernel ring private; perf_event_paranoid=3 and unprivileged_bpf_disabled=1
-# close the perf/BPF attack surface; bpf_jit_harden=2 hardens JIT spraying.
-# All writes go through init (u:r:init:s0) — the same context as the existing
-# /proc/sys writes above, so no new SELinux denial is introduced.
-on late_start
+# `late_start` names a service class, not an init event. `boot` runs after
+# load_bpf_programs (whose stock perf action can reset paranoid to -1).
+# Keep proc_bpf untouched: its production policy allows only bpfloader to write.
+# CONFIG_SYN_COOKIES is absent on this CF kernel. Do not write that node.
+on boot && property:ro.droidless.harden_sysctls=true
+    write /proc/sys/kernel/perf_event_paranoid 3
     write /proc/sys/kernel/kptr_restrict 2
     write /proc/sys/kernel/dmesg_restrict 1
-    write /proc/sys/kernel/perf_event_paranoid 3
-    write /proc/sys/kernel/unprivileged_bpf_disabled 1
-    write /proc/sys/net/core/bpf_jit_harden 2
-    write /proc/sys/vm/unprivileged_userfaultfd 0
+    write /proc/sys/kernel/sysrq 0
+    write /proc/sys/net/ipv4/conf/all/rp_filter 1
+    write /proc/sys/net/ipv4/conf/all/accept_redirects 0
+    write /proc/sys/net/ipv6/conf/all/accept_redirects 0
+    write /proc/sys/net/ipv4/icmp_echo_ignore_broadcasts 1

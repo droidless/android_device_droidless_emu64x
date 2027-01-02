@@ -95,4 +95,21 @@
     <bool name="config_droidless_enable_system_server_dumper">false</bool>
     <bool name="config_droidless_enable_resources_dump">false</bool>
     <bool name="config_droidless_enable_media_resource_monitor">false</bool>
+    <!-- Droidless CF: Tier-10 services and lockscreen hardening. -->
+    <bool name="config_droidless_enable_reboot_readiness">false</bool>
+    <bool name="config_droidless_enable_altitude">false</bool>
+    <bool name="config_droidless_enable_pinner">false</bool>
+    <bool name="config_droidless_enable_app_binding_dump">false</bool>
+    <bool name="config_droidless_enable_emergency_affordance_dump">false</bool>
+    <bool name="config_droidless_enable_device_storage_dump">false</bool>
+    <bool name="config_droidless_enable_camera_proxy">false</bool>
+    <bool name="config_droidless_enable_security_state">false</bool>
+    <bool name="config_droidless_enable_data_loader">false</bool>
+    <bool name="config_droidless_enable_stats_bootstrap">false</bool>
+    <bool name="config_droidless_enable_soundtrigger_middleware">false</bool>
+    <bool name="config_droidless_enable_font_update">false</bool>
+    <bool name="config_droidless_enable_vibrator_control">false</bool>
+    <bool name="config_droidless_restrict_native_debugging">true</bool>
+    <bool name="config_droidless_auto_reboot_enabled">true</bool>
+    <integer name="config_droidless_auto_reboot_timeout_ms">64800000</integer>
 </resources>

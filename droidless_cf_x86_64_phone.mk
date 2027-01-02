@@ -13,6 +13,11 @@ PRODUCT_BRAND := droidless
 PRODUCT_MODEL := Droidless Cuttlefish x86_64 phone
 PRODUCT_MANUFACTURER := droidless
 
+# Opt in only for the Droidless CF product, not the host or other products.
+SOONG_CONFIG_NAMESPACES += droidless
+SOONG_CONFIG_droidless += scudo_hardened
+SOONG_CONFIG_droidless_scudo_hardened := true
+
 PRODUCT_ENFORCE_ARTIFACT_PATH_REQUIREMENTS := relaxed
 # vendor/droidless/config/build_helpers.mk installs sensitive_pn.xml into
 # system/etc/, which generic_system.mk declares as its own artifact path.
@@ -103,7 +108,8 @@ PRODUCT_SYSTEM_PROPERTIES += ro.droidless.target=droidless_cf_x86_64_phone
 # empty in rounds 6-8 even though the file carried the line.
 PRODUCT_PRODUCT_PROPERTIES += \
     ro.droidless.sim=real_device \
-    ro.droidless.round=27 \
+    ro.droidless.round=28 \
+    ro.droidless.harden_sysctls?=true \
     ro.droidless.footprint=minimal \
     ro.droidless.power.round=5 \
     ro.droidless.doze.tuned=1

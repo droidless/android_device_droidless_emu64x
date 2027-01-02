@@ -42,3 +42,8 @@ android.net.NetworkScore
 android.hardware.lights.
 android.app.people.
 android.hardware.soundtrigger.
+
+# Tier 10: unavailable camera implementation, sound-trigger and loader paths.
+android.hardware.camera2.impl.
+android.media.soundtrigger.
+android.content.pm.DataLoader

@@ -12,6 +12,7 @@ AOSP="$ROOT/src/aosp"
 BASE="${1:-aosp/android15-release}"
 projects=(
     frameworks/base
+    external/scudo
     build/make
     system/core
     device/google/cuttlefish
