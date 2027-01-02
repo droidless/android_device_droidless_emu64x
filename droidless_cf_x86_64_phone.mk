@@ -94,9 +94,8 @@ PRODUCT_PRODUCT_PROPERTIES += \
 
 PRODUCT_SYSTEM_PROPERTIES += ro.droidless.target=droidless_cf_x86_64_phone
 
-# Keep both CF interfaces discoverable by EthernetTracker. Otherwise vendor
-# init hides the first virtio interface as buried_eth0 during post-fs-data.
-PRODUCT_VENDOR_PROPERTIES += ro.vendor.disable_rename_eth0=true
+# Preserve the vendor post-fs-data rename to buried_eth0; reference RIL uses
+# that interface name for its PPP path to the cellular modem.
 # Round 9: ro.droidless.* must live in /product/etc/build.prop, which init loads
 # with the init context. The copies in /vendor/build.prop (PRODUCT_PROPERTY_OVERRIDES)
 # are rejected with "SELinux permission check failed" (vendor/build.prop is
