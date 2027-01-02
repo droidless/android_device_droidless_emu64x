@@ -108,7 +108,10 @@ def verify():
         pkg=package(name)
         assert not run(*ADB,'shell','pm','list','packages',pkg), pkg
         token=secrets.token_hex(8)
-        result=run(*ADB,'install',HERE/name/'probe.apk')
+        # Avoid Incremental FS passing shell sockets to system_server. A regular
+        # push install exercises the verifier without shell-socket getopt AVCs.
+        result = run(*ADB, 'install', '--no-incremental', '--no-streaming',
+                     HERE / name / 'probe.apk')
         assert 'Success' in result, result
         try:
             run(*ADB,'shell','am','start','-W','-n',pkg+'/org.droidless.probe.Probe','--es','run',token)
