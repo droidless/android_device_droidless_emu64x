@@ -93,6 +93,10 @@ PRODUCT_PRODUCT_PROPERTIES += \
 # (a second assignment of the same key here is a fatal duplicate sysprop).
 
 PRODUCT_SYSTEM_PROPERTIES += ro.droidless.target=droidless_cf_x86_64_phone
+
+# Keep both CF interfaces discoverable by EthernetTracker. Otherwise vendor
+# init hides the first virtio interface as buried_eth0 during post-fs-data.
+PRODUCT_VENDOR_PROPERTIES += ro.vendor.disable_rename_eth0=true
 # Round 9: ro.droidless.* must live in /product/etc/build.prop, which init loads
 # with the init context. The copies in /vendor/build.prop (PRODUCT_PROPERTY_OVERRIDES)
 # are rejected with "SELinux permission check failed" (vendor/build.prop is
